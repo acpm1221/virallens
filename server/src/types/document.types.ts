@@ -38,13 +38,16 @@ export interface PdfExtractionResult {
 export interface UploadDocumentResult {
   document: PublicDocument;
   totalPages: number;
+  chunkCount: number;
 }
 
 export interface UploadedDocumentSummary extends PublicDocument {
   total_pages: number;
+  chunk_count: number;
 }
 
 export interface FailedUploadItem {
+  document_id?: string;
   original_name: string;
   message: string;
 }
