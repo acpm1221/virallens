@@ -12,8 +12,31 @@ dotenv.config();
 
 const app = express();
 
+const allowedOrigins = new Set<string>([
+  ...(process.env.NODE_ENV !== "production"
+    ? ["http://localhost:3000", "http://127.0.0.1:3000"]
+    : []),
+  ...(process.env.FRONTEND_URL
+    ? process.env.FRONTEND_URL.split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    : []),
+]);
+
 app.use(helmet());
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow server-to-server requests (Next.js BFF, Postman, curl) without Origin header.
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error("Origin not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);

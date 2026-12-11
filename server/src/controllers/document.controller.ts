@@ -7,7 +7,13 @@ import {
   DocumentProcessingError,
   reprocessDocument,
 } from "../services/document-processing.service";
-import { uploadDocuments } from "../services/document.service";
+import {
+  deleteUserDocument,
+  DocumentError,
+  getUserDocumentById,
+  listUserDocuments,
+  uploadDocuments,
+} from "../services/document.service";
 import { AuthenticatedRequest } from "../types/auth.types";
 import {
   FileExtractionError,
@@ -141,5 +147,103 @@ export const reprocessDocumentHandler = async (
       success: false,
       message: "Internal server error",
     });
+  }
+};
+
+/**
+ * GET /api/documents
+ */
+export const listDocumentsHandler = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  if (!req.user?.id) {
+    res.status(401).json({ success: false, message: "Unauthorized" });
+    return;
+  }
+
+  try {
+    const documents = await listUserDocuments(req.user.id);
+    res.status(200).json({
+      success: true,
+      documents,
+    });
+  } catch (error) {
+    console.error("List documents failed:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+/**
+ * GET /api/documents/:id
+ */
+export const getDocumentHandler = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  if (!req.user?.id) {
+    res.status(401).json({ success: false, message: "Unauthorized" });
+    return;
+  }
+
+  const parsedParams = documentIdParamSchema.safeParse(req.params);
+  if (!parsedParams.success) {
+    res.status(400).json({
+      success: false,
+      message: parsedParams.error.issues[0]?.message || "Invalid document ID",
+    });
+    return;
+  }
+
+  try {
+    const document = await getUserDocumentById(parsedParams.data.id, req.user.id);
+    res.status(200).json({
+      success: true,
+      document,
+    });
+  } catch (error) {
+    if (error instanceof DocumentError) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    console.error("Get document failed:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
+  }
+};
+
+/**
+ * DELETE /api/documents/:id
+ */
+export const deleteDocumentHandler = async (
+  req: AuthenticatedRequest,
+  res: Response
+): Promise<void> => {
+  if (!req.user?.id) {
+    res.status(401).json({ success: false, message: "Unauthorized" });
+    return;
+  }
+
+  const parsedParams = documentIdParamSchema.safeParse(req.params);
+  if (!parsedParams.success) {
+    res.status(400).json({
+      success: false,
+      message: parsedParams.error.issues[0]?.message || "Invalid document ID",
+    });
+    return;
+  }
+
+  try {
+    await deleteUserDocument(parsedParams.data.id, req.user.id);
+    res.status(200).json({
+      success: true,
+      message: "Document deleted successfully.",
+    });
+  } catch (error) {
+    if (error instanceof DocumentError) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    console.error("Delete document failed:", error);
+    res.status(500).json({ success: false, message: "Internal server error" });
   }
 };

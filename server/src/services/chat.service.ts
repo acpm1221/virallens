@@ -4,7 +4,10 @@ import {
   ChatHistoryMessage,
   ChatRequestInput,
   ChatResponseData,
+  ChatRole,
+  ConversationSummary,
   SourceCitation,
+  StoredChatMessage,
 } from "../types/chat.types";
 import {
   generateGroundedAnswer,
@@ -209,4 +212,145 @@ export const processChatTurn = async (
     answer,
     citations,
   };
+};
+
+interface ConversationSummaryRow {
+  conversation_id: string;
+  first_message: string | null;
+  last_message_at: Date;
+  message_count: number;
+  is_pinned: boolean;
+}
+
+interface StoredMessageRow {
+  id: string;
+  role: ChatRole;
+  content: string;
+  citations: SourceCitation[] | null;
+  created_at: Date;
+}
+
+/**
+ * Lists all conversations belonging to the authenticated user, ordered with
+ * most recent conversations first and preserving pinned status.
+ */
+export const listUserConversations = async (
+  userId: string
+): Promise<ConversationSummary[]> => {
+  const result = await query<ConversationSummaryRow>(
+    `SELECT
+       conversation_id,
+       (ARRAY_AGG(content ORDER BY created_at ASC, CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC))[1] AS first_message,
+       MAX(created_at) AS last_message_at,
+       COUNT(*)::int AS message_count,
+       BOOL_OR(is_pinned) AS is_pinned
+     FROM chat_messages
+     WHERE user_id = $1
+     GROUP BY conversation_id
+     ORDER BY MAX(created_at) DESC`,
+    [userId]
+  );
+
+  return result.rows.map((row) => {
+    const rawTitle = row.first_message?.trim() || "New Conversation";
+    const title =
+      rawTitle.length > 80 ? `${rawTitle.slice(0, 77)}...` : rawTitle;
+    return {
+      conversationId: row.conversation_id,
+      title,
+      lastMessageAt: row.last_message_at,
+      messageCount: Number(row.message_count),
+      isPinned: Boolean(row.is_pinned),
+    };
+  });
+};
+
+/**
+ * Pins or unpins a conversation owned by the authenticated user.
+ */
+export const setConversationPinned = async (
+  conversationId: string,
+  userId: string,
+  isPinned: boolean
+): Promise<{ conversationId: string; isPinned: boolean }> => {
+  const result = await query<{ id: string }>(
+    `UPDATE chat_messages
+     SET is_pinned = $1
+     WHERE conversation_id = $2 AND user_id = $3
+     RETURNING id`,
+    [isPinned, conversationId, userId]
+  );
+
+  if (result.rows.length === 0) {
+    throw new ChatError("Conversation not found.", 404);
+  }
+
+  return {
+    conversationId,
+    isPinned,
+  };
+};
+
+/**
+ * Deletes a single conversation owned by the authenticated user.
+ */
+export const deleteUserConversation = async (
+  conversationId: string,
+  userId: string
+): Promise<void> => {
+  const result = await query<{ id: string }>(
+    `DELETE FROM chat_messages
+     WHERE conversation_id = $1 AND user_id = $2
+     RETURNING id`,
+    [conversationId, userId]
+  );
+
+  if (result.rows.length === 0) {
+    throw new ChatError("Conversation not found.", 404);
+  }
+};
+
+/**
+ * Deletes all chat history belonging to the authenticated user.
+ */
+export const deleteAllUserConversations = async (
+  userId: string
+): Promise<{ deletedCount: number }> => {
+  const result = await query(
+    `DELETE FROM chat_messages
+     WHERE user_id = $1`,
+    [userId]
+  );
+
+  return {
+    deletedCount: result.rowCount ?? 0,
+  };
+};
+
+/**
+ * Loads all messages and citations for a conversation owned by the user.
+ */
+export const getUserConversationMessages = async (
+  conversationId: string,
+  userId: string
+): Promise<StoredChatMessage[]> => {
+  const result = await query<StoredMessageRow>(
+    `SELECT id, role, content, citations, created_at
+     FROM chat_messages
+     WHERE conversation_id = $1 AND user_id = $2
+     ORDER BY created_at ASC, CASE WHEN role = 'user' THEN 0 ELSE 1 END ASC`,
+    [conversationId, userId]
+  );
+
+  if (result.rows.length === 0) {
+    throw new ChatError("Conversation not found.", 404);
+  }
+
+  return result.rows.map((row) => ({
+    id: row.id,
+    role: row.role,
+    content: row.content,
+    citations: Array.isArray(row.citations) ? row.citations : [],
+    createdAt: row.created_at,
+  }));
 };

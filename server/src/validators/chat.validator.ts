@@ -22,3 +22,11 @@ export const chatRequestSchema = z.object({
     .max(MAX_SEARCH_TOP_K, `topK cannot exceed ${MAX_SEARCH_TOP_K}`)
     .optional(),
 });
+
+export const conversationIdParamSchema = z.object({
+  conversationId: z.uuid("Invalid conversation ID format"),
+});
+
+export const pinConversationBodySchema = z.object({
+  isPinned: z.boolean({ error: "isPinned must be a boolean" }),
+});

@@ -1,7 +1,10 @@
 import fs from "fs/promises";
 import path from "path";
-import { query } from "../config/db";
-import { CANONICAL_MIME_BY_EXTENSION } from "../middleware/upload.middleware";
+import { pool, query } from "../config/db";
+import {
+  CANONICAL_MIME_BY_EXTENSION,
+  UPLOAD_DIR,
+} from "../middleware/upload.middleware";
 import {
   BatchUploadResult,
   DocumentRow,
@@ -187,4 +190,89 @@ export const uploadDocuments = async (
     failed,
     firstErrorStatusCode,
   };
+};
+
+/**
+ * Lists all documents belonging to the authenticated user (metadata only).
+ */
+export const listUserDocuments = async (
+  userId: string
+): Promise<PublicDocument[]> => {
+  const result = await query<DocumentRow>(
+    `SELECT id, user_id, filename, original_name, file_size, mime_type, status, version, created_at, updated_at
+     FROM documents
+     WHERE user_id = $1
+     ORDER BY created_at DESC`,
+    [userId]
+  );
+
+  return result.rows.map(mapDocumentRow);
+};
+
+/**
+ * Fetches metadata for a single document owned by the authenticated user.
+ */
+export const getUserDocumentById = async (
+  documentId: string,
+  userId: string
+): Promise<PublicDocument> => {
+  const result = await query<DocumentRow>(
+    `SELECT id, user_id, filename, original_name, file_size, mime_type, status, version, created_at, updated_at
+     FROM documents
+     WHERE id = $1 AND user_id = $2`,
+    [documentId, userId]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    throw new DocumentError("Document not found.", 404);
+  }
+
+  return mapDocumentRow(row);
+};
+
+/**
+ * Deletes a user-owned document, its associated chunks, and its stored file.
+ */
+export const deleteUserDocument = async (
+  documentId: string,
+  userId: string
+): Promise<void> => {
+  const client = await pool.connect();
+  let storedFilename: string;
+
+  try {
+    await client.query("BEGIN");
+
+    const existing = await client.query<{ filename: string }>(
+      `SELECT filename
+       FROM documents
+       WHERE id = $1 AND user_id = $2
+       FOR UPDATE`,
+      [documentId, userId]
+    );
+
+    if (existing.rows.length === 0) {
+      throw new DocumentError("Document not found.", 404);
+    }
+
+    storedFilename = existing.rows[0].filename;
+
+    await client.query("DELETE FROM document_chunks WHERE document_id = $1", [
+      documentId,
+    ]);
+    await client.query(
+      "DELETE FROM documents WHERE id = $1 AND user_id = $2",
+      [documentId, userId]
+    );
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  await safeDeleteFile(path.join(UPLOAD_DIR, storedFilename));
 };

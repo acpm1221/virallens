@@ -26,3 +26,19 @@ export interface ChatResponseData {
   answer: string;
   citations: SourceCitation[];
 }
+
+export interface ConversationSummary {
+  conversationId: string;
+  title: string;
+  lastMessageAt: Date;
+  messageCount: number;
+  isPinned: boolean;
+}
+
+export interface StoredChatMessage {
+  id: string;
+  role: ChatRole;
+  content: string;
+  citations: SourceCitation[];
+  createdAt: Date;
+}
