@@ -4,6 +4,7 @@ import helmet from "helmet";
 import dotenv from "dotenv";
 import { connectDB, pool } from "./config/db";
 import authRoutes from "./routes/auth.routes";
+import documentRoutes from "./routes/document.routes";
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
+app.use("/api/documents", documentRoutes);
 
 app.get("/", (_req: Request, res: Response) => {
   res.status(200).json({
