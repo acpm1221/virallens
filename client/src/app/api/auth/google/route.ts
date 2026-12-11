@@ -3,14 +3,16 @@ import { NextResponse } from "next/server";
 import {
   buildCookieOptions,
   getBackendBaseUrl,
+  getPublicOrigin,
   GOOGLE_STATE_COOKIE_NAME,
 } from "@/lib/server-api";
 
 export async function GET(request: Request) {
   const reqUrl = new URL(request.url);
+  const publicOrigin = getPublicOrigin(request);
   const mode = reqUrl.searchParams.get("mode") === "signup" ? "signup" : "login";
   const returnPath = mode === "signup" ? "/signup" : "/login";
-  const redirectUri = `${reqUrl.origin}/api/auth/google/callback`;
+  const redirectUri = `${publicOrigin}/api/auth/google/callback`;
   const state = crypto.randomBytes(24).toString("hex");
 
   try {
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
     };
 
     if (!upstream.ok || !data.url) {
-      const errorUrl = new URL(returnPath, reqUrl.origin);
+      const errorUrl = new URL(returnPath, publicOrigin);
       errorUrl.searchParams.set(
         "error",
         data.message || "Google Sign-In is not available right now."
@@ -45,7 +47,7 @@ export async function GET(request: Request) {
     );
     return response;
   } catch {
-    const errorUrl = new URL(returnPath, reqUrl.origin);
+    const errorUrl = new URL(returnPath, publicOrigin);
     errorUrl.searchParams.set("error", "Unable to reach authentication server.");
     return NextResponse.redirect(errorUrl);
   }

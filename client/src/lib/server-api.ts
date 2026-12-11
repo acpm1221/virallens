@@ -12,6 +12,40 @@ export function getBackendBaseUrl(): string {
   return url.replace(/\/+$/, "");
 }
 
+/**
+ * Resolves the external browser-facing origin behind reverse proxies like Render/Vercel
+ * (where `request.url` may reflect the internal container port such as localhost:10000).
+ */
+export function getPublicOrigin(request: Request): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+
+  const reqUrl = new URL(request.url);
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const host = forwardedHost || request.headers.get("host")?.trim();
+
+  if (!host) {
+    return reqUrl.origin;
+  }
+
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  const isLocalHost =
+    host.startsWith("localhost") || host.startsWith("127.0.0.1");
+  const proto =
+    forwardedProto ||
+    (isLocalHost ? reqUrl.protocol.replace(":", "") : "https");
+
+  return `${proto}://${host}`;
+}
+
 export async function getAuthTokenFromCookie(): Promise<string | null> {
   const cookieStore = await cookies();
   return cookieStore.get(AUTH_COOKIE_NAME)?.value ?? null;

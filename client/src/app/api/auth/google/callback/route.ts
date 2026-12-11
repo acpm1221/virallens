@@ -4,6 +4,7 @@ import {
   AUTH_COOKIE_NAME,
   buildCookieOptions,
   getBackendBaseUrl,
+  getPublicOrigin,
   GOOGLE_STATE_COOKIE_NAME,
 } from "@/lib/server-api";
 
@@ -21,6 +22,7 @@ const redirectWithError = (
 
 export async function GET(request: Request) {
   const reqUrl = new URL(request.url);
+  const publicOrigin = getPublicOrigin(request);
   const code = reqUrl.searchParams.get("code");
   const returnedState = reqUrl.searchParams.get("state");
   const googleError = reqUrl.searchParams.get("error");
@@ -48,7 +50,7 @@ export async function GET(request: Request) {
 
   if (googleError) {
     return redirectWithError(
-      reqUrl.origin,
+      publicOrigin,
       returnPath,
       googleError === "access_denied"
         ? "Google sign-in was canceled."
@@ -58,13 +60,13 @@ export async function GET(request: Request) {
 
   if (!code || !returnedState || !expectedState || returnedState !== expectedState) {
     return redirectWithError(
-      reqUrl.origin,
+      publicOrigin,
       returnPath,
       "Invalid Google sign-in session. Please try again."
     );
   }
 
-  const redirectUri = `${reqUrl.origin}/api/auth/google/callback`;
+  const redirectUri = `${publicOrigin}/api/auth/google/callback`;
 
   try {
     const upstream = await fetch(`${getBackendBaseUrl()}/api/auth/google/callback`, {
@@ -81,13 +83,13 @@ export async function GET(request: Request) {
 
     if (!upstream.ok || !data.token) {
       return redirectWithError(
-        reqUrl.origin,
+        publicOrigin,
         returnPath,
         data.message || "Google authentication failed."
       );
     }
 
-    const response = NextResponse.redirect(new URL("/chat", reqUrl.origin));
+    const response = NextResponse.redirect(new URL("/chat", publicOrigin));
     response.cookies.set(GOOGLE_STATE_COOKIE_NAME, "", buildCookieOptions(0));
     response.cookies.set(
       AUTH_COOKIE_NAME,
@@ -97,7 +99,7 @@ export async function GET(request: Request) {
     return response;
   } catch {
     return redirectWithError(
-      reqUrl.origin,
+      publicOrigin,
       returnPath,
       "Unable to reach the authentication server."
     );
