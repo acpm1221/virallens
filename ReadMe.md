@@ -77,9 +77,22 @@ SEARCH_DEFAULT_TOP_K=5
 SEARCH_MAX_TOP_K=10
 SEARCH_MIN_SIMILARITY=0.55
 CHAT_HISTORY_LIMIT=6
+GOOGLE_CLIENT_ID=YOUR_GOOGLE_OAUTH_CLIENT_ID
+GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_OAUTH_CLIENT_SECRET
+GOOGLE_ALLOWED_REDIRECT_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+EMAIL_PROVIDER_API_KEY=YOUR_RESEND_API_KEY
+EMAIL_FROM=ViralLens <noreply@yourdomain.com>
+OTP_EXPIRY_MINUTES=5
+OTP_RESEND_COOLDOWN_SECONDS=60
+OTP_MAX_ATTEMPTS=5
 ```
 
-Run the SQL scripts inside `server/src/database/` against your Neon PostgreSQL database in order (`enable_extensions.sql`, `create_users_table.sql`, `create_documents_table.sql`, `create_document_chunks_table.sql`, `create_chat_messages_table.sql`, `alter_chat_messages_table.sql`, `create_indexes.sql`), then start the server:
+### Google OAuth & Email OTP Provider Setup
+1. **Google OAuth (Login & Signup with Google):** In Google Cloud Console -> Credentials -> create an OAuth 2.0 Web Client, add `http://localhost:3000/api/auth/google/callback` (and `https://your-vercel-domain.vercel.app/api/auth/google/callback`) to Authorized Redirect URIs, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_ALLOWED_REDIRECT_ORIGINS` in `server/.env`.
+2. **Email OTP (Resend):** Set `EMAIL_PROVIDER_API_KEY` and `EMAIL_FROM` in `server/.env`.
+3. Missing provider credentials fail explicitly with `503 Service Unavailable` rather than faking OTP delivery.
+
+Run the SQL scripts inside `server/src/database/` against your Neon PostgreSQL database in order (`enable_extensions.sql`, `create_users_table.sql`, `alter_users_add_phone.sql`, `alter_users_add_otp_fields.sql`, `create_otp_verifications_table.sql`, `alter_users_add_google_oauth.sql`, `create_documents_table.sql`, `create_document_chunks_table.sql`, `create_chat_messages_table.sql`, `alter_chat_messages_table.sql`, `add_chat_pin_column.sql`, `create_indexes.sql`), then start the server:
 
 ```powershell
 npm run dev

@@ -1,3 +1,4 @@
+import React, { Suspense } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -15,12 +16,14 @@ export default function LoginPage() {
               Welcome back
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Sign in to access your documents and conversations
+              Sign in with Google, Password, or OTP
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-            <LoginForm />
+            <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
+              <LoginForm />
+            </Suspense>
           </div>
         </div>
       </div>

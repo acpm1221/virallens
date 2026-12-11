@@ -1,9 +1,13 @@
 import { apiRequest } from "@/lib/api-client";
 import {
   AuthResponse,
-  LoginPayload,
+  PasswordLoginPayload,
+  RequestLoginOtpPayload,
+  ResendSignupOtpPayload,
   SignupPayload,
   User,
+  VerifyLoginOtpPayload,
+  VerifySignupOtpPayload,
 } from "@/types/auth.types";
 
 export const authService = {
@@ -14,11 +18,51 @@ export const authService = {
     });
   },
 
-  async login(payload: LoginPayload): Promise<AuthResponse> {
-    return apiRequest<AuthResponse>("/api/auth/login", {
+  async verifySignupOtp(
+    payload: VerifySignupOtpPayload
+  ): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>("/api/auth/verify-signup-otp", {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+
+  async resendSignupOtp(
+    payload: ResendSignupOtpPayload
+  ): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>("/api/auth/resend-signup-otp", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async loginWithPassword(
+    payload: PasswordLoginPayload
+  ): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>("/api/auth/login/password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async requestLoginOtp(
+    payload: RequestLoginOtpPayload
+  ): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>("/api/auth/login/request-otp", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async verifyLoginOtp(payload: VerifyLoginOtpPayload): Promise<AuthResponse> {
+    return apiRequest<AuthResponse>("/api/auth/login/verify-otp", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async login(payload: PasswordLoginPayload): Promise<AuthResponse> {
+    return this.loginWithPassword(payload);
   },
 
   async logout(): Promise<void> {

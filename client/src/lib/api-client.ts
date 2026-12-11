@@ -6,22 +6,26 @@ export interface ValidationFieldError {
 export class ApiError extends Error {
   public readonly status: number;
   public readonly errors?: ValidationFieldError[];
+  public readonly retryAfterSeconds?: number;
 
   constructor(
     message: string,
     status: number,
-    errors?: ValidationFieldError[]
+    errors?: ValidationFieldError[],
+    retryAfterSeconds?: number
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.errors = errors;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
 interface ErrorPayload {
   message?: string;
   errors?: ValidationFieldError[];
+  retryAfterSeconds?: number;
 }
 
 export async function apiRequest<T>(
@@ -49,7 +53,8 @@ export async function apiRequest<T>(
     throw new ApiError(
       payload.message || `Request failed with status ${response.status}`,
       response.status,
-      payload.errors
+      payload.errors,
+      payload.retryAfterSeconds
     );
   }
 

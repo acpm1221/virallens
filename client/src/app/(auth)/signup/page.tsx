@@ -1,3 +1,4 @@
+import React, { Suspense } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { SignupForm } from "@/components/auth/SignupForm";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -15,12 +16,14 @@ export default function SignupPage() {
               Create your ViralLens account
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Start uploading documents and asking grounded AI questions
+              Sign up with Google or verify via Password + OTP
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-            <SignupForm />
+            <Suspense fallback={<div className="h-64 animate-pulse rounded-lg bg-slate-100" />}>
+              <SignupForm />
+            </Suspense>
           </div>
         </div>
       </div>

@@ -125,9 +125,7 @@ export function AppShell({ children }: AppShellProps) {
               <p className="truncate text-sm font-medium text-slate-900">
                 {user.name}
               </p>
-              <p className="truncate text-xs text-slate-500">
-                {user.email || user.phone_number}
-              </p>
+              <p className="truncate text-xs text-slate-500">{user.email}</p>
             </div>
           </div>
         )}
