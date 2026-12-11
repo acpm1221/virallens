@@ -111,6 +111,8 @@ export const uploadDocument = async (
     documentId: insertedRow.id,
     userId,
     pages: extraction.pages,
+    filePath: file.path,
+    mimeType,
   });
 
   const refreshed = await query<DocumentRow>(

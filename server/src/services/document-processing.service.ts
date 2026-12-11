@@ -16,6 +16,7 @@ import {
   saveDocumentChunks,
 } from "./chunk-storage.service";
 import { EmbeddingError, generateChunkEmbeddings } from "./embedding.service";
+import { extractTextFromImage, VisionExtractionError } from "./vision.service";
 
 export class DocumentProcessingError extends Error {
   public readonly statusCode: number;
@@ -33,6 +34,8 @@ export interface ProcessPagesInput {
   documentId: string;
   userId: string;
   pages: ExtractedPage[];
+  filePath?: string;
+  mimeType?: string;
   incrementVersion?: boolean;
 }
 
@@ -59,29 +62,42 @@ const mapDocumentRow = (row: DocumentRow): PublicDocument => ({
 });
 
 /**
- * Runs the RAG preparation pipeline on already-extracted pages:
- * text cleaning + chunking -> Gemini embedding generation -> transactional pgvector storage.
+ * Runs the RAG preparation pipeline on extracted pages (or extracts image
+ * text/description via Gemini Vision when `mimeType` is an image):
+ * text extraction/cleaning + chunking -> Gemini embeddings -> pgvector storage.
  * Marks the document as `failed` if any processing step fails so it can be retried safely.
  */
 export const processExtractedPages = async ({
   documentId,
   userId,
   pages,
+  filePath,
+  mimeType,
   incrementVersion = false,
 }: ProcessPagesInput): Promise<ProcessPagesResult> => {
-  // Image uploads currently have no extracted text pages; keep them in `processing`
-  // until multimodal/vision processing is added.
-  if (pages.length === 0) {
-    return {
-      chunkCount: 0,
-      status: "processing",
-    };
-  }
-
   try {
+    let resolvedPages = pages;
+
+    if (
+      resolvedPages.length === 0 &&
+      filePath &&
+      mimeType?.startsWith("image/")
+    ) {
+      const visionText = await extractTextFromImage(filePath, mimeType);
+      resolvedPages = [{ pageNumber: 1, text: visionText }];
+    }
+
+    if (resolvedPages.length === 0) {
+      throw new DocumentProcessingError(
+        "No extractable content was found in this file.",
+        422,
+        documentId
+      );
+    }
+
     const chunks = createDocumentChunks({
       documentId,
-      pages,
+      pages: resolvedPages,
     });
 
     if (chunks.length === 0) {
@@ -111,12 +127,14 @@ export const processExtractedPages = async ({
       error instanceof ChunkStorageError && error.statusCode === 404;
 
     if (!isNotFound) {
-      await markDocumentStatus(documentId, userId, "failed").catch((statusErr) => {
-        console.error(
-          `Failed to update document ${documentId} status to failed:`,
-          statusErr instanceof Error ? statusErr.message : "Unknown error"
-        );
-      });
+      await markDocumentStatus(documentId, userId, "failed").catch(
+        (statusErr) => {
+          console.error(
+            `Failed to update document ${documentId} status to failed:`,
+            statusErr instanceof Error ? statusErr.message : "Unknown error"
+          );
+        }
+      );
     }
 
     console.error(
@@ -126,6 +144,7 @@ export const processExtractedPages = async ({
 
     if (
       error instanceof DocumentProcessingError ||
+      error instanceof VisionExtractionError ||
       error instanceof EmbeddingError ||
       error instanceof ChunkStorageError
     ) {
@@ -145,7 +164,7 @@ export const processExtractedPages = async ({
 };
 
 /**
- * Reprocesses an existing user-owned document from its stored file on disk,
+ * Reprocesses an existing user-owned document or image from its stored file on disk,
  * atomically replacing any old chunks and embeddings in PostgreSQL.
  */
 export const reprocessDocument = async (
@@ -188,6 +207,8 @@ export const reprocessDocument = async (
     documentId,
     userId,
     pages: extraction.pages,
+    filePath,
+    mimeType: doc.mime_type,
     incrementVersion: true,
   });
 

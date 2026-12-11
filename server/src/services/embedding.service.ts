@@ -1,12 +1,21 @@
 import { GoogleGenAI } from "@google/genai";
 import { DocumentChunkRecord } from "../types/chunk.types";
 import { EmbeddedChunk, EmbeddingConfig } from "../types/embedding.types";
+import {
+  extractHttpStatusCode,
+  GeminiConfigError,
+  getGeminiClient,
+  isRetryableGeminiError,
+  sleep,
+} from "../utils/geminiClient";
 
 const DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
 const DEFAULT_EMBEDDING_DIMENSIONS = 768;
 const DEFAULT_BATCH_SIZE = 20;
 const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 1000;
+
+export type EmbeddingTaskType = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
 
 export class EmbeddingError extends Error {
   public readonly statusCode: number;
@@ -41,27 +50,6 @@ export const getEmbeddingConfig = (): EmbeddingConfig => {
   };
 };
 
-let cachedClient: GoogleGenAI | null = null;
-let cachedApiKey: string | null = null;
-
-const getGeminiClient = (): GoogleGenAI => {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-
-  if (!apiKey || apiKey === "YOUR_GEMINI_API_KEY") {
-    throw new EmbeddingError(
-      "GEMINI_API_KEY is not configured. Please set a valid API key in environment variables.",
-      500
-    );
-  }
-
-  if (!cachedClient || cachedApiKey !== apiKey) {
-    cachedClient = new GoogleGenAI({ apiKey });
-    cachedApiKey = apiKey;
-  }
-
-  return cachedClient;
-};
-
 /**
  * L2-normalizes a vector so cosine similarity works accurately when using
  * Matryoshka dimensions (e.g., 768) on gemini-embedding-001.
@@ -93,49 +81,27 @@ export const normalizeVector = (values: number[]): number[] => {
   return values.map((value) => value / norm);
 };
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-const extractStatusCode = (error: unknown): number | undefined => {
-  if (typeof error === "object" && error !== null && "status" in error) {
-    const status = (error as { status?: unknown }).status;
-    if (typeof status === "number") {
-      return status;
-    }
-  }
-  return undefined;
-};
-
-const isRetryableGeminiError = (error: unknown): boolean => {
-  const status = extractStatusCode(error);
-  if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
-    return true;
-  }
-
-  const message =
-    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-
-  return (
-    message.includes("429") ||
-    message.includes("rate limit") ||
-    message.includes("resource_exhausted") ||
-    message.includes("quota") ||
-    message.includes("503") ||
-    message.includes("unavailable") ||
-    message.includes("timeout") ||
-    message.includes("econnreset") ||
-    message.includes("etimedout")
-  );
-};
-
 const mapGeminiApiError = (error: unknown): EmbeddingError => {
   if (error instanceof EmbeddingError) {
     return error;
   }
 
-  const status = extractStatusCode(error);
+  if (error instanceof GeminiConfigError) {
+    return new EmbeddingError(error.message, error.statusCode);
+  }
+
+  const status = extractHttpStatusCode(error);
   const message =
-    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : String(error).toLowerCase();
+
+  if (status === 404) {
+    return new EmbeddingError(
+      "Configured Gemini embedding model is unavailable.",
+      502
+    );
+  }
 
   if (status === 401 || status === 403 || message.includes("api key")) {
     return new EmbeddingError(
@@ -144,7 +110,12 @@ const mapGeminiApiError = (error: unknown): EmbeddingError => {
     );
   }
 
-  if (status === 429 || message.includes("rate limit") || message.includes("quota") || message.includes("resource_exhausted")) {
+  if (
+    status === 429 ||
+    message.includes("rate limit") ||
+    message.includes("quota") ||
+    message.includes("resource_exhausted")
+  ) {
     return new EmbeddingError(
       "Embedding service rate limit reached. Please retry shortly.",
       503
@@ -152,7 +123,7 @@ const mapGeminiApiError = (error: unknown): EmbeddingError => {
   }
 
   return new EmbeddingError(
-    "Failed to generate document embeddings. Please try again.",
+    "Failed to generate embeddings. Please try again.",
     503
   );
 };
@@ -160,7 +131,8 @@ const mapGeminiApiError = (error: unknown): EmbeddingError => {
 const embedBatchWithRetry = async (
   ai: GoogleGenAI,
   texts: string[],
-  config: EmbeddingConfig
+  config: EmbeddingConfig,
+  taskType: EmbeddingTaskType
 ): Promise<number[][]> => {
   let attempt = 0;
 
@@ -171,7 +143,7 @@ const embedBatchWithRetry = async (
         contents: texts,
         config: {
           outputDimensionality: config.dimensions,
-          taskType: "RETRIEVAL_DOCUMENT",
+          taskType,
         },
       });
 
@@ -214,6 +186,46 @@ const embedBatchWithRetry = async (
 };
 
 /**
+ * Generates L2-normalized Gemini embeddings for non-empty text strings
+ * using the configured embedding model, dimension, and task type.
+ */
+export const embedTexts = async (
+  texts: string[],
+  taskType: EmbeddingTaskType = "RETRIEVAL_DOCUMENT"
+): Promise<number[][]> => {
+  if (texts.length === 0) {
+    return [];
+  }
+
+  for (let i = 0; i < texts.length; i++) {
+    if (!texts[i] || !texts[i].trim()) {
+      throw new EmbeddingError(
+        `Cannot generate embedding for empty text at position ${i}.`,
+        400
+      );
+    }
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = getGeminiClient();
+  } catch (error) {
+    throw mapGeminiApiError(error);
+  }
+
+  const config = getEmbeddingConfig();
+  const allVectors: number[][] = [];
+
+  for (let i = 0; i < texts.length; i += config.batchSize) {
+    const batch = texts.slice(i, i + config.batchSize);
+    const vectors = await embedBatchWithRetry(ai, batch, config, taskType);
+    allVectors.push(...vectors);
+  }
+
+  return allVectors;
+};
+
+/**
  * Generates L2-normalized Gemini embeddings for an array of document chunks
  * in controlled batches. Fails cleanly if any batch fails or dimensions mismatch.
  */
@@ -233,22 +245,11 @@ export const generateChunkEmbeddings = async (
     }
   }
 
-  const ai = getGeminiClient();
-  const config = getEmbeddingConfig();
-  const embeddedChunks: EmbeddedChunk[] = [];
+  const texts = chunks.map((chunk) => chunk.content);
+  const vectors = await embedTexts(texts, "RETRIEVAL_DOCUMENT");
 
-  for (let i = 0; i < chunks.length; i += config.batchSize) {
-    const batch = chunks.slice(i, i + config.batchSize);
-    const texts = batch.map((chunk) => chunk.content);
-    const vectors = await embedBatchWithRetry(ai, texts, config);
-
-    for (let j = 0; j < batch.length; j++) {
-      embeddedChunks.push({
-        ...batch[j],
-        embedding: vectors[j],
-      });
-    }
-  }
-
-  return embeddedChunks;
+  return chunks.map((chunk, index) => ({
+    ...chunk,
+    embedding: vectors[index],
+  }));
 };

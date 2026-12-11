@@ -116,10 +116,7 @@ export const reprocessDocumentHandler = async (
 
     res.status(200).json({
       success: true,
-      message:
-        result.chunkCount > 0
-          ? "Document reprocessed successfully."
-          : "Image document verified; waiting for multimodal processing.",
+      message: "Document reprocessed successfully.",
       document: {
         ...result.document,
         total_pages: result.totalPages,

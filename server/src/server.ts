@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import { connectDB, pool } from "./config/db";
 import authRoutes from "./routes/auth.routes";
 import documentRoutes from "./routes/document.routes";
+import searchRoutes from "./routes/search.routes";
 
 dotenv.config();
 
@@ -16,6 +17,7 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/documents", documentRoutes);
+app.use("/api/search", searchRoutes);
 
 app.get("/", (_req: Request, res: Response) => {
   res.status(200).json({

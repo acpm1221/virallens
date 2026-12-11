@@ -1,0 +1,21 @@
+import { z } from "zod";
+
+export const MAX_SEARCH_TOP_K = 10;
+
+export const searchRequestSchema = z.object({
+  question: z
+    .string({ error: "Question is required and must be a string" })
+    .trim()
+    .min(1, "Question cannot be empty")
+    .max(2000, "Question must not exceed 2000 characters"),
+  documentIds: z
+    .array(z.uuid("Each documentId must be a valid UUID"))
+    .max(50, "Cannot filter by more than 50 documents at once")
+    .optional(),
+  topK: z
+    .number({ error: "topK must be an integer between 1 and 10" })
+    .int("topK must be an integer")
+    .min(1, "topK must be at least 1")
+    .max(MAX_SEARCH_TOP_K, `topK cannot exceed ${MAX_SEARCH_TOP_K}`)
+    .optional(),
+});
