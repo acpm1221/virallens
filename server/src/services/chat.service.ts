@@ -144,7 +144,11 @@ const saveChatTurn = async (params: {
   citations: SourceCitation[];
   truncateFromCreatedAt?: Date;
   isPinned?: boolean;
-}): Promise<{ userMessageId: string; assistantMessageId: string }> => {
+}): Promise<{
+  userMessageId: string;
+  assistantMessageId: string;
+  userCreatedAt: Date;
+}> => {
   const client = await pool.connect();
 
   try {
@@ -160,10 +164,10 @@ const saveChatTurn = async (params: {
 
     const pinned = Boolean(params.isPinned);
 
-    const userInsert = await client.query<{ id: string }>(
+    const userInsert = await client.query<{ id: string; created_at: Date }>(
       `INSERT INTO chat_messages (user_id, document_id, document_ids, conversation_id, role, content, citations, is_pinned, created_at)
        VALUES ($1, $2, $3::uuid[], $4, 'user', $5, '[]'::jsonb, $6, clock_timestamp())
-       RETURNING id`,
+       RETURNING id, created_at`,
       [
         params.userId,
         params.documentId,
@@ -194,6 +198,7 @@ const saveChatTurn = async (params: {
     return {
       userMessageId: userInsert.rows[0].id,
       assistantMessageId: assistantInsert.rows[0].id,
+      userCreatedAt: userInsert.rows[0].created_at,
     };
   } catch (error) {
     await client.query("ROLLBACK").catch((rollbackErr) => {
@@ -390,22 +395,24 @@ export const processChatTurn = async (
 
   assertNotAborted(abortSignal);
 
-  const { userMessageId, assistantMessageId } = await saveChatTurn({
-    userId,
-    documentId: scopedDocumentId,
-    documentIds: scopedDocumentIds,
-    conversationId,
-    question: trimmedQuestion,
-    answer,
-    citations,
-    truncateFromCreatedAt,
-    isPinned: preservePinned,
-  });
+  const { userMessageId, assistantMessageId, userCreatedAt } =
+    await saveChatTurn({
+      userId,
+      documentId: scopedDocumentId,
+      documentIds: scopedDocumentIds,
+      conversationId,
+      question: trimmedQuestion,
+      answer,
+      citations,
+      truncateFromCreatedAt,
+      isPinned: preservePinned,
+    });
 
   return {
     conversationId,
     userMessageId,
     assistantMessageId,
+    userCreatedAt,
     answer,
     citations,
   };

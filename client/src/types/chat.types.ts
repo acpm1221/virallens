@@ -37,6 +37,7 @@ export interface SendChatResponse {
     conversationId: string;
     userMessageId?: string;
     assistantMessageId?: string;
+    userCreatedAt?: string;
     answer: string;
     citations: SourceCitation[];
   };

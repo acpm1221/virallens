@@ -26,6 +26,7 @@ export interface ChatResponseData {
   conversationId: string;
   userMessageId: string;
   assistantMessageId: string;
+  userCreatedAt: Date;
   answer: string;
   citations: SourceCitation[];
 }

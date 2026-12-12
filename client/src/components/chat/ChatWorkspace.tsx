@@ -25,7 +25,9 @@ import { ChatMessage } from "@/types/chat.types";
 import { DocumentItem } from "@/types/document.types";
 import {
   ACCEPT_FILE_ATTRIBUTE,
+  formatDate,
   formatFileSize,
+  formatQueryTime,
   MAX_UPLOAD_FILES,
   validateUploadFiles,
 } from "@/utils/formatters";
@@ -396,12 +398,13 @@ export function ChatWorkspace() {
     abortControllerRef.current = controller;
 
     msgCounterRef.current += 1;
+    const optimisticCreatedAt = new Date().toISOString();
     const optimisticUserMsg: ChatMessage = {
       id: `temp-user-${msgCounterRef.current}`,
       role: "user",
       content: trimmed,
       citations: [],
-      createdAt: "",
+      createdAt: optimisticCreatedAt,
     };
 
     pendingUserMsgIdRef.current = optimisticUserMsg.id;
@@ -435,6 +438,8 @@ export function ChatWorkspace() {
 
       msgCounterRef.current += 1;
       const resolvedUserId = res.userMessageId || optimisticUserMsg.id;
+      const resolvedUserCreatedAt =
+        res.userCreatedAt || optimisticUserMsg.createdAt;
       const assistantMsg: ChatMessage = {
         id: res.assistantMessageId || `assistant-${msgCounterRef.current}`,
         role: "assistant",
@@ -446,7 +451,11 @@ export function ChatWorkspace() {
       setMessages((prev) => [
         ...prev.map((item) =>
           item.id === optimisticUserMsg.id
-            ? { ...item, id: resolvedUserId }
+            ? {
+                ...item,
+                id: resolvedUserId,
+                createdAt: resolvedUserCreatedAt,
+              }
             : item
         ),
         assistantMsg,
@@ -608,8 +617,14 @@ export function ChatWorkspace() {
       </div>
 
       {/* Scrollable Message Canvas */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-        <div className="mx-auto max-w-3xl">
+      <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <div
+          className={`mx-auto max-w-3xl ${
+            messages.length === 0 && !isLoadingHistory
+              ? "flex min-h-full flex-col justify-center"
+              : ""
+          }`}
+        >
           {isLoadingHistory ? (
             <div className="flex items-center justify-center py-16 text-sm text-slate-500 dark:text-slate-400">
               <Loader2
@@ -619,19 +634,19 @@ export function ChatWorkspace() {
               Loading conversation...
             </div>
           ) : messages.length === 0 ? (
-            <div className="flex flex-col justify-center py-6 sm:py-14">
+            <div className="flex flex-col justify-center py-2 sm:py-4">
               <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
                 <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 bg-clip-text text-transparent dark:from-indigo-400 dark:via-violet-400 dark:to-sky-400">
                   Hello, {firstName}
                 </span>
               </h1>
-              <p className="mt-2 text-base text-slate-500 sm:text-xl dark:text-slate-400">
+              <p className="mt-1.5 text-base text-slate-500 sm:text-lg dark:text-slate-400">
                 What would you like to discover from your documents?
               </p>
 
               {(!hasReadyDocuments || needsDocumentForNewChat) && !isLoadingMeta && (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-4 text-sm text-slate-700 shadow-2xs dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-slate-200">
-                  <div className="space-y-1">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 text-sm text-slate-700 shadow-2xs dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-slate-200">
+                  <div className="space-y-0.5">
                     <p className="font-semibold text-slate-900 dark:text-white">
                       Upload a document to start chatting
                     </p>
@@ -655,14 +670,14 @@ export function ChatWorkspace() {
                 </div>
               )}
 
-              <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-3">
+              <div className="mt-4 grid gap-2.5 sm:mt-5 sm:grid-cols-3">
                 {STARTER_PROMPTS.map((item) => (
                   <button
                     key={item.title}
                     type="button"
                     disabled={!canChat || isSending || isUploading}
                     onClick={() => submitQuestion(item.prompt)}
-                    className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/30 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-slate-200/80 disabled:hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800/80 dark:disabled:hover:border-slate-800 dark:disabled:hover:bg-slate-900"
+                    className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/30 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-slate-200/80 disabled:hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800/80 dark:disabled:hover:border-slate-800 dark:disabled:hover:bg-slate-900"
                   >
                     <span className="text-sm font-semibold text-slate-800 group-hover:text-indigo-700 dark:text-slate-100 dark:group-hover:text-indigo-300">
                       {item.title}
@@ -732,6 +747,8 @@ export function ChatWorkspace() {
                     );
                   }
 
+                  const queryTime = formatQueryTime(msg.createdAt);
+
                   return (
                     <div
                       key={msg.id}
@@ -740,46 +757,57 @@ export function ChatWorkspace() {
                       <div className="max-w-[88%] rounded-2xl rounded-br-md bg-gradient-to-br from-indigo-600 to-violet-600 px-4 py-3 text-sm leading-relaxed text-white shadow-sm shadow-indigo-500/15 sm:max-w-[75%]">
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                       </div>
-                      <div className="mt-1 flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyQuery(msg)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                          aria-label="Copy query"
-                          title="Copy query"
-                        >
-                          {isCopiedThis ? (
-                            <>
-                              <Check
-                                className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
-                                aria-hidden="true"
-                              />
-                              <span className="text-emerald-600 dark:text-emerald-400">
-                                Copied
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" aria-hidden="true" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!canChat || isUploading}
-                          onClick={() => handleStartEdit(msg)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                          aria-label="Edit query"
-                          title={
-                            isSending
-                              ? "Stop generating and edit query"
-                              : "Edit query"
-                          }
-                        >
-                          <Pencil className="h-3 w-3" aria-hidden="true" />
-                          <span>Edit</span>
-                        </button>
+                      <div className="mt-1 flex items-center justify-end gap-2">
+                        <div className="flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyQuery(msg)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            aria-label="Copy query"
+                            title="Copy query"
+                          >
+                            {isCopiedThis ? (
+                              <>
+                                <Check
+                                  className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
+                                  aria-hidden="true"
+                                />
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  Copied
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" aria-hidden="true" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canChat || isUploading}
+                            onClick={() => handleStartEdit(msg)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            aria-label="Edit query"
+                            title={
+                              isSending
+                                ? "Stop generating and edit query"
+                                : "Edit query"
+                            }
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden="true" />
+                            <span>Edit</span>
+                          </button>
+                        </div>
+                        {queryTime && (
+                          <time
+                            dateTime={msg.createdAt}
+                            title={formatDate(msg.createdAt)}
+                            className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500"
+                          >
+                            {queryTime}
+                          </time>
+                        )}
                       </div>
                     </div>
                   );
