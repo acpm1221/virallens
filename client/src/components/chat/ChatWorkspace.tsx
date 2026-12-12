@@ -747,7 +747,8 @@ export function ChatWorkspace() {
           </form>
 
           <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-            Answers are grounded only in your uploaded files.
+            ViralLens prioritizes your uploaded files and adds general AI
+            knowledge when needed.
           </p>
         </div>
       </div>
