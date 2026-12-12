@@ -167,7 +167,7 @@ export function LoginForm() {
       {displayError && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300"
         >
           {displayError}
         </div>
@@ -176,11 +176,11 @@ export function LoginForm() {
       <GoogleAuthButton mode="login" disabled={isSubmitting} />
 
       <div className="relative flex items-center py-0.5">
-        <div className="grow border-t border-slate-200" />
-        <span className="mx-3 shrink text-xs font-medium uppercase tracking-wider text-slate-400">
+        <div className="grow border-t border-slate-200 dark:border-slate-800" />
+        <span className="mx-3 shrink text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
           or sign in with email
         </span>
-        <div className="grow border-t border-slate-200" />
+        <div className="grow border-t border-slate-200 dark:border-slate-800" />
       </div>
 
       {/* Method Switch: Password vs Login with OTP */}
@@ -194,10 +194,10 @@ export function LoginForm() {
           role="tab"
           aria-selected={method === "password"}
           onClick={() => switchMethod("password")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
             method === "password"
-              ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-300"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -208,10 +208,10 @@ export function LoginForm() {
           role="tab"
           aria-selected={method === "otp"}
           onClick={() => switchMethod("otp")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
             method === "otp"
-              ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-300"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
           }`}
         >
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -221,7 +221,7 @@ export function LoginForm() {
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         {notice && (
-          <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm text-indigo-800">
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm text-indigo-800 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-200">
             {notice}
           </div>
         )}
@@ -243,7 +243,7 @@ export function LoginForm() {
             required
           />
           {isGmailAddress(email) && (
-            <p className="text-xs text-indigo-700">
+            <p className="text-xs text-indigo-700 dark:text-indigo-400">
               Using Gmail? You can sign in quickly with{" "}
               <strong>Continue with Google</strong> above, or sign in below.
             </p>
@@ -281,13 +281,13 @@ export function LoginForm() {
                 disabled={isSubmitting}
                 required
               />
-              <div className="flex items-center justify-between text-xs text-slate-500">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span>Code expires in 5 minutes</span>
                 <button
                   type="button"
                   onClick={handleRequestOtp}
                   disabled={cooldown > 0 || isSubmitting}
-                  className="font-medium text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:text-slate-400"
+                  className="font-medium text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:text-slate-400 dark:text-indigo-400 dark:hover:text-indigo-300 dark:disabled:text-slate-600"
                 >
                   {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
                 </button>
@@ -315,11 +315,11 @@ export function LoginForm() {
                 : "Send Email OTP"}
         </Button>
 
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           Don&apos;t have an account?{" "}
           <Link
             href="/signup"
-            className="font-medium text-indigo-600 hover:text-indigo-700"
+            className="font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
             Create one
           </Link>

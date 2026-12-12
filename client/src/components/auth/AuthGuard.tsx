@@ -26,9 +26,9 @@ export function AuthGuard({ mode, children }: AuthGuardProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="flex items-center gap-2.5 text-sm text-slate-600">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" aria-hidden="true" />
+      <div className="flex min-h-[100dvh] items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="flex items-center gap-2.5 text-sm text-slate-600 dark:text-slate-300">
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
           <span>Checking session...</span>
         </div>
       </div>

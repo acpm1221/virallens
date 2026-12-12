@@ -364,7 +364,7 @@ export function ChatWorkspace() {
 
   return (
     <div
-      className="relative flex h-[calc(100vh-3.5rem)] flex-col bg-white lg:h-screen"
+      className="relative flex h-[calc(100dvh-3.5rem)] flex-col bg-gradient-to-b from-slate-50/50 via-white to-white lg:h-[100dvh] dark:from-slate-950 dark:via-slate-950 dark:to-slate-900"
       onDragOver={(e) => {
         e.preventDefault();
         if (!isUploading) setIsDraggingOver(true);
@@ -379,15 +379,15 @@ export function ChatWorkspace() {
       {/* Drag-and-drop overlay */}
       {isDraggingOver && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-indigo-600/10 backdrop-blur-[1px]">
-          <div className="rounded-2xl border-2 border-dashed border-indigo-500 bg-white px-8 py-6 text-center shadow-lg">
+          <div className="rounded-2xl border-2 border-dashed border-indigo-500 bg-white px-8 py-6 text-center shadow-lg dark:bg-slate-900">
             <UploadCloud
-              className="mx-auto h-8 w-8 text-indigo-600"
+              className="mx-auto h-8 w-8 text-indigo-600 dark:text-indigo-400"
               aria-hidden="true"
             />
-            <p className="mt-2 text-sm font-semibold text-slate-900">
+            <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
               Drop up to {MAX_UPLOAD_FILES} files to add them to this chat
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               PDF, DOCX, Excel, TXT, MD, CSV, JSON, PNG, JPG, WEBP (max 10 MB)
             </p>
           </div>
@@ -395,19 +395,19 @@ export function ChatWorkspace() {
       )}
 
       {/* Minimal top utility bar */}
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 sm:px-6">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 bg-white/85 px-4 py-2.5 backdrop-blur-md sm:px-6 dark:border-slate-800/80 dark:bg-slate-900/80">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
             <Sparkles
-              className="h-3.5 w-3.5 text-indigo-600"
+              className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400"
               aria-hidden="true"
             />
             ViralLens RAG
           </span>
-          <span className="text-xs text-slate-500">
+          <span className="truncate text-xs text-slate-500 dark:text-slate-400">
             {selectedDocIds.length === 0
-              ? `${readyDocuments.length} ready document${readyDocuments.length === 1 ? "" : "s"} in scope`
-              : `Searching ${selectedDocIds.length} selected document${selectedDocIds.length === 1 ? "" : "s"}`}
+              ? `${readyDocuments.length} ready doc${readyDocuments.length === 1 ? "" : "s"} in scope`
+              : `Searching ${selectedDocIds.length} selected`}
           </span>
         </div>
       </div>
@@ -416,52 +416,52 @@ export function ChatWorkspace() {
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
         <div className="mx-auto max-w-3xl">
           {isLoadingHistory ? (
-            <div className="flex items-center justify-center py-16 text-sm text-slate-500">
+            <div className="flex items-center justify-center py-16 text-sm text-slate-500 dark:text-slate-400">
               <Loader2
-                className="mr-2 h-4 w-4 animate-spin text-indigo-600"
+                className="mr-2 h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400"
                 aria-hidden="true"
               />
               Loading conversation...
             </div>
           ) : messages.length === 0 ? (
-            <div className="flex flex-col justify-center py-8 sm:py-14">
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 bg-clip-text text-transparent">
+            <div className="flex flex-col justify-center py-6 sm:py-14">
+              <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-white">
+                <span className="bg-gradient-to-r from-indigo-600 via-violet-600 to-sky-500 bg-clip-text text-transparent dark:from-indigo-400 dark:via-violet-400 dark:to-sky-400">
                   Hello, {firstName}
                 </span>
               </h1>
-              <p className="mt-2 text-lg text-slate-500 sm:text-xl">
-                What would you like to know from your documents?
+              <p className="mt-2 text-base text-slate-500 sm:text-xl dark:text-slate-400">
+                What would you like to discover from your documents?
               </p>
 
               {readyDocuments.length === 0 && !isLoadingMeta && (
-                <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm text-slate-600 shadow-2xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                   <span>
-                    Drop files anywhere or click the <strong>Attach</strong>{" "}
-                    button below to upload your first document.
+                    Drop files anywhere or tap <strong>Attach</strong> below to
+                    upload your first document.
                   </span>
                   <Link
                     href="/dashboard"
-                    className="text-xs font-medium text-indigo-600 hover:underline"
+                    className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                   >
                     Manage Documents →
                   </Link>
                 </div>
               )}
 
-              <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-3">
                 {STARTER_PROMPTS.map((item) => (
                   <button
                     key={item.title}
                     type="button"
                     disabled={isSending || isUploading}
                     onClick={() => submitQuestion(item.prompt)}
-                    className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-left transition-all hover:border-indigo-200 hover:bg-indigo-50/40 disabled:opacity-50"
+                    className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/30 hover:shadow-sm disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800/80"
                   >
-                    <span className="text-sm font-medium text-slate-800 group-hover:text-indigo-700">
+                    <span className="text-sm font-semibold text-slate-800 group-hover:text-indigo-700 dark:text-slate-100 dark:group-hover:text-indigo-300">
                       {item.title}
                     </span>
-                    <span className="mt-2 text-xs leading-relaxed text-slate-500">
+                    <span className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                       {item.prompt}
                     </span>
                   </button>
@@ -469,13 +469,13 @@ export function ChatWorkspace() {
               </div>
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-5 sm:space-y-6">
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
                 if (isUser) {
                   return (
                     <div key={msg.id} className="flex justify-end">
-                      <div className="max-w-[85%] rounded-2xl bg-slate-100 px-4 py-3 text-sm leading-relaxed text-slate-900 sm:max-w-[75%]">
+                      <div className="max-w-[88%] rounded-2xl rounded-br-md bg-gradient-to-br from-indigo-600 to-violet-600 px-4 py-3 text-sm leading-relaxed text-white shadow-sm shadow-indigo-500/15 sm:max-w-[75%]">
                         <p className="whitespace-pre-wrap">{msg.content}</p>
                       </div>
                     </div>
@@ -483,11 +483,11 @@ export function ChatWorkspace() {
                 }
 
                 return (
-                  <div key={msg.id} className="flex items-start gap-3">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+                  <div key={msg.id} className="flex items-start gap-2.5 sm:gap-3">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 ring-1 ring-indigo-100 dark:from-indigo-950/70 dark:to-violet-950/70 dark:text-indigo-400 dark:ring-indigo-800/70">
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
                     </div>
-                    <div className="min-w-0 flex-1 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-xs">
+                    <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs sm:px-5 dark:border-slate-800 dark:bg-slate-900">
                       <FormattedAnswer content={msg.content} />
                       <CitationList citations={msg.citations} />
                     </div>
@@ -499,15 +499,15 @@ export function ChatWorkspace() {
 
           {isSending && (
             <div className="mt-6 flex items-start gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-400 dark:ring-indigo-800/70">
                 <Sparkles
                   className="h-4 w-4 animate-pulse"
                   aria-hidden="true"
                 />
               </div>
-              <div className="inline-flex items-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
                 <Loader2
-                  className="h-4 w-4 animate-spin text-indigo-600"
+                  className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400"
                   aria-hidden="true"
                 />
                 Searching your documents &amp; thinking...
@@ -518,19 +518,19 @@ export function ChatWorkspace() {
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+              className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300"
             >
               {error}
             </div>
           )}
 
           {uploadNotice && (
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300">
               <span>{uploadNotice}</span>
               <button
                 type="button"
                 onClick={() => setUploadNotice(null)}
-                className="rounded p-1 text-emerald-700 hover:bg-emerald-100"
+                className="rounded p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                 aria-label="Dismiss notice"
               >
                 <X className="h-3.5 w-3.5" />
@@ -543,18 +543,18 @@ export function ChatWorkspace() {
       </div>
 
       {/* Gemini-style Floating Prompt Composer */}
-      <div className="bg-white px-4 pb-4 pt-2 sm:px-6">
+      <div className="bg-white/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:px-6 sm:pb-4 dark:bg-slate-950/90">
         <div className="relative mx-auto max-w-3xl">
           {showSourcesMenu && (
-            <div className="absolute bottom-full left-0 z-30 mb-2 w-80 max-w-[90vw] rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+            <div className="absolute bottom-full left-0 z-30 mb-2 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800">
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                   Select Sources to Search
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowSourcesMenu(false)}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   aria-label="Close source selector"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -562,7 +562,7 @@ export function ChatWorkspace() {
               </div>
 
               {readyDocuments.length === 0 ? (
-                <p className="py-2 text-xs text-slate-500">
+                <p className="py-2 text-xs text-slate-500 dark:text-slate-400">
                   No ready documents yet. Attach files using the paperclip
                   button.
                 </p>
@@ -573,8 +573,8 @@ export function ChatWorkspace() {
                     onClick={() => setSelectedDocIds([])}
                     className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs ${
                       selectedDocIds.length === 0
-                        ? "bg-indigo-50 font-medium text-indigo-700"
-                        : "text-slate-700 hover:bg-slate-50"
+                        ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
+                        : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                     }`}
                   >
                     <span>All ready documents ({readyDocuments.length})</span>
@@ -591,17 +591,17 @@ export function ChatWorkspace() {
                         onClick={() => toggleDocumentScope(doc.id)}
                         className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs ${
                           active
-                            ? "bg-indigo-50 font-medium text-indigo-700"
-                            : "text-slate-700 hover:bg-slate-50"
+                            ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
+                            : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <FileText
-                            className="h-3.5 w-3.5 shrink-0 text-indigo-600"
+                            className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400"
                             aria-hidden="true"
                           />
                           <span className="truncate">{doc.original_name}</span>
-                          <span className="shrink-0 text-[10px] text-slate-400">
+                          <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
                             {formatFileSize(doc.file_size)}
                           </span>
                         </div>
@@ -627,7 +627,7 @@ export function ChatWorkspace() {
                 return (
                   <span
                     key={id}
-                    className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200"
+                    className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800"
                   >
                     <FileText className="h-3 w-3" aria-hidden="true" />
                     <span className="max-w-[160px] truncate">
@@ -636,7 +636,7 @@ export function ChatWorkspace() {
                     <button
                       type="button"
                       onClick={() => toggleDocumentScope(id)}
-                      className="rounded-full p-0.5 hover:bg-indigo-100"
+                      className="rounded-full p-0.5 hover:bg-indigo-100 dark:hover:bg-indigo-900"
                       aria-label={`Remove ${doc.original_name} from scope`}
                     >
                       <X className="h-3 w-3" />
@@ -648,8 +648,8 @@ export function ChatWorkspace() {
           )}
 
           {isUploading && (
-            <div className="mb-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3.5 py-2">
-              <div className="flex items-center justify-between text-xs text-indigo-700">
+            <div className="mb-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3.5 py-2 dark:border-indigo-900/60 dark:bg-indigo-950/40">
+              <div className="flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Loader2
                     className="h-3.5 w-3.5 animate-spin"
@@ -661,9 +661,9 @@ export function ChatWorkspace() {
                 </span>
                 <span>{uploadProgress}%</span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
                 <div
-                  className="h-full bg-indigo-600 transition-all duration-200"
+                  className="h-full bg-indigo-600 transition-all duration-200 dark:bg-indigo-400"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -672,7 +672,7 @@ export function ChatWorkspace() {
 
           <form
             onSubmit={handleSend}
-            className="rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 shadow-sm transition-colors focus-within:border-indigo-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100"
+            className="rounded-3xl border border-slate-200/90 bg-slate-50/90 px-3.5 py-2.5 shadow-sm transition-all focus-within:border-indigo-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100 sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/90 dark:focus-within:border-indigo-500/60 dark:focus-within:bg-slate-900 dark:focus-within:ring-indigo-500/20"
           >
             <label htmlFor="chat-question-input" className="sr-only">
               Ask ViralLens
@@ -686,11 +686,11 @@ export function ChatWorkspace() {
               onKeyDown={handleTextareaKeyDown}
               disabled={isSending}
               placeholder="Ask ViralLens about your documents..."
-              className="max-h-40 min-h-[28px] w-full resize-none bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+              className="max-h-40 min-h-[28px] w-full resize-none bg-transparent text-base text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 sm:text-sm dark:text-slate-100 dark:placeholder:text-slate-500"
             />
 
             <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -705,7 +705,7 @@ export function ChatWorkspace() {
                   type="button"
                   disabled={isUploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                   title="Attach PDF, Word, Excel, text, or image files (max 5)"
                 >
                   <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
@@ -715,10 +715,10 @@ export function ChatWorkspace() {
                 <button
                   type="button"
                   onClick={() => setShowSourcesMenu((v) => !v)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                     selectedDocIds.length > 0
-                      ? "bg-indigo-100 text-indigo-700"
-                      : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+                      ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
+                      : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                   }`}
                 >
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -734,7 +734,7 @@ export function ChatWorkspace() {
                 type="submit"
                 disabled={!question.trim() || isSending || isUploading}
                 aria-label="Send question"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/20 transition-all hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:bg-none disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-600"
               >
                 {isSending ? (
                   <Loader2
@@ -748,7 +748,7 @@ export function ChatWorkspace() {
             </div>
           </form>
 
-          <p className="mt-2 text-center text-[11px] text-slate-400">
+          <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
             Answers are grounded only in your uploaded files. Verify important
             details using the source citations.
           </p>

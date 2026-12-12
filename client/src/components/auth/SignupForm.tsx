@@ -180,14 +180,14 @@ export function SignupForm() {
   if (pendingEmail) {
     return (
       <form onSubmit={handleVerifyOtpSubmit} className="space-y-4" noValidate>
-        <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-sm text-indigo-900">
+        <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-sm text-indigo-900 dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-200">
           <ShieldCheck
-            className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700"
+            className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700 dark:text-indigo-400"
             aria-hidden="true"
           />
           <div>
             <p className="font-semibold">Verify your email OTP</p>
-            <p className="mt-0.5 text-xs text-indigo-800">
+            <p className="mt-0.5 text-xs text-indigo-800 dark:text-indigo-300">
               {notice ||
                 `We sent a 6-digit code to ${pendingEmail}. Enter it below to activate your account.`}
             </p>
@@ -197,7 +197,7 @@ export function SignupForm() {
         {displayError && (
           <div
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300"
           >
             {displayError}
           </div>
@@ -219,13 +219,13 @@ export function SignupForm() {
           required
         />
 
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>Expires in 5 minutes</span>
           <button
             type="button"
             onClick={handleResendOtp}
             disabled={cooldown > 0 || isSubmitting}
-            className="font-medium text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:text-slate-400"
+            className="font-medium text-indigo-600 hover:text-indigo-700 disabled:cursor-not-allowed disabled:text-slate-400 dark:text-indigo-400 dark:hover:text-indigo-300 dark:disabled:text-slate-600"
           >
             {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
           </button>
@@ -248,7 +248,7 @@ export function SignupForm() {
       {displayError && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300"
         >
           {displayError}
         </div>
@@ -257,11 +257,11 @@ export function SignupForm() {
       <GoogleAuthButton mode="signup" disabled={isSubmitting} />
 
       <div className="relative flex items-center py-0.5">
-        <div className="grow border-t border-slate-200" />
-        <span className="mx-3 shrink text-xs font-medium uppercase tracking-wider text-slate-400">
+        <div className="grow border-t border-slate-200 dark:border-slate-800" />
+        <span className="mx-3 shrink text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
           or register with email & password
         </span>
-        <div className="grow border-t border-slate-200" />
+        <div className="grow border-t border-slate-200 dark:border-slate-800" />
       </div>
 
       <form onSubmit={handleSignupSubmit} className="space-y-4" noValidate>
@@ -292,7 +292,7 @@ export function SignupForm() {
             required
           />
           {isGmailAddress(email) && (
-            <p className="text-xs text-indigo-700">
+            <p className="text-xs text-indigo-700 dark:text-indigo-400">
               Gmail detected — you can use{" "}
               <strong>Sign up with Google</strong> above for one-click signup,
               or continue with Password + Email OTP below.
@@ -335,11 +335,11 @@ export function SignupForm() {
           {isSubmitting ? "Creating account..." : "Sign Up & Send OTP"}
         </Button>
 
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-medium text-indigo-600 hover:text-indigo-700"
+            className="font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
             Sign in
           </Link>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { History, Loader2, Pin, PinOff, Trash2, X } from "lucide-react";
+import { History, Loader2, Pin, PinOff, Search, Trash2, X } from "lucide-react";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { ApiError } from "@/lib/api-client";
 import { chatService } from "@/services/chat.service";
@@ -29,6 +29,7 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
   const [pinningId, setPinningId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -81,10 +82,17 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, deleteTarget, onClose]);
 
-  const sortedByRecent = [...conversations].sort(
-    (a, b) =>
-      new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
-  );
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const sortedByRecent = [...conversations]
+    .filter((c) =>
+      normalizedSearch
+        ? c.title.toLowerCase().includes(normalizedSearch)
+        : true
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
+    );
   const pinnedConversations = sortedByRecent.filter((c) => c.isPinned);
   const recentConversations = sortedByRecent.filter((c) => !c.isPinned);
 
@@ -178,17 +186,17 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
   const renderConversationRow = (conv: ConversationSummary) => (
     <li
       key={conv.conversationId}
-      className="group flex items-center justify-between gap-1.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-100"
+      className="group flex items-center justify-between gap-1.5 rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800/80"
     >
       <button
         type="button"
         onClick={() => handleSelectConversation(conv.conversationId)}
         className="min-w-0 flex-1 text-left focus:outline-none"
       >
-        <p className="truncate text-sm font-medium text-slate-800">
+        <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-100">
           {conv.title}
         </p>
-        <p className="mt-0.5 text-[11px] text-slate-400">
+        <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
           {conv.messageCount} msgs • {formatDate(conv.lastMessageAt)}
         </p>
       </button>
@@ -202,8 +210,8 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
           title={conv.isPinned ? "Unpin" : "Pin to top"}
           className={`rounded-lg p-1.5 transition-colors ${
             conv.isPinned
-              ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-              : "text-slate-400 opacity-100 hover:bg-white hover:text-indigo-600 sm:opacity-0 sm:group-hover:opacity-100"
+              ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-400 dark:hover:bg-indigo-900/60"
+              : "text-slate-400 opacity-100 hover:bg-white hover:text-indigo-600 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-indigo-300"
           }`}
         >
           {conv.isPinned ? (
@@ -221,7 +229,7 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
           }}
           aria-label="Delete conversation"
           title="Delete chat"
-          className="rounded-lg p-1.5 text-slate-400 opacity-100 transition-colors hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100"
+          className="rounded-lg p-1.5 text-slate-400 opacity-100 transition-colors hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -247,14 +255,14 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
 
         {/* History Slide-out Sidebar from the left edge */}
         <aside
-          className={`relative z-50 flex h-full w-80 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-xl transition-transform duration-200 ease-out ${
+          className={`relative z-50 flex h-[100dvh] w-80 max-w-[88vw] flex-col border-r border-slate-200 bg-white/95 shadow-2xl backdrop-blur-xl transition-transform duration-200 ease-out dark:border-slate-800 dark:bg-slate-900/95 ${
             isOpen ? "translate-x-0" : "-translate-x-full"
           }`}
           aria-label="Chat history"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <History className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+          <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-4 dark:border-slate-800">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <History className="h-4 w-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
               <span>History</span>
             </div>
             <div className="flex items-center gap-1">
@@ -262,7 +270,7 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
                 <button
                   type="button"
                   onClick={() => setDeleteTarget({ type: "all" })}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/60"
                   title="Clear all chat history"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -272,7 +280,7 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 aria-label="Close history sidebar"
               >
                 <X className="h-4 w-4" />
@@ -280,48 +288,67 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
             </div>
           </div>
 
+          {conversations.length > 0 && (
+            <div className="border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">
+              <div className="relative flex items-center">
+                <Search
+                  className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search conversations..."
+                  aria-label="Search conversations"
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none sm:text-xs dark:border-slate-700/80 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-500 dark:focus:bg-slate-950"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto px-3 py-4">
             {error && (
               <div
                 role="alert"
-                className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+                className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300"
               >
                 {error}
               </div>
             )}
 
             {isLoading ? (
-              <div className="flex items-center justify-center py-12 text-xs text-slate-500">
+              <div className="flex items-center justify-center py-12 text-xs text-slate-500 dark:text-slate-400">
                 <Loader2
-                  className="mr-2 h-4 w-4 animate-spin text-indigo-600"
+                  className="mr-2 h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400"
                   aria-hidden="true"
                 />
                 Loading history...
               </div>
             ) : conversations.length === 0 ? (
-              <p className="px-3 py-10 text-center text-xs text-slate-500">
+              <p className="px-3 py-10 text-center text-xs text-slate-500 dark:text-slate-400">
                 No chat history yet. Start a new chat and ask a question!
               </p>
             ) : (
               <div className="space-y-6">
                 {pinnedConversations.length > 0 && (
                   <div>
-                    <div className="mb-2 flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
+                    <div className="mb-2 flex items-center gap-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                       <Pin className="h-3 w-3" aria-hidden="true" />
                       <span>Pinned ({pinnedConversations.length})</span>
                     </div>
-                    <ul className="space-y-1 rounded-xl border border-indigo-100 bg-indigo-50/30 p-1">
+                    <ul className="space-y-1 rounded-xl border border-indigo-100 bg-indigo-50/30 p-1 dark:border-indigo-900/50 dark:bg-indigo-950/30">
                       {pinnedConversations.map(renderConversationRow)}
                     </ul>
                   </div>
                 )}
 
                 <div>
-                  <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                     Recent ({recentConversations.length})
                   </div>
                   {recentConversations.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-slate-400">
+                    <p className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500">
                       All conversations are pinned above.
                     </p>
                   ) : (

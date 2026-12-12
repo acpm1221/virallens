@@ -11,9 +11,9 @@ export function CitationList({ citations }: CitationListProps) {
   }
 
   return (
-    <div className="mt-3 border-t border-slate-100 pt-3">
-      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500">
-        <BookOpen className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+    <div className="mt-3.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <BookOpen className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
         <span>Sources ({citations.length})</span>
       </div>
 
@@ -24,21 +24,21 @@ export function CitationList({ citations }: CitationListProps) {
             data-document-id={citation.documentId}
             data-chunk-id={citation.chunkId}
             title={`Document ID: ${citation.documentId} | Chunk ID: ${citation.chunkId}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700"
+            className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-2.5 py-1.5 text-xs text-slate-700 transition-colors hover:border-indigo-200 hover:bg-indigo-50/40 dark:border-slate-700/80 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:border-indigo-500/40 dark:hover:bg-indigo-950/30"
           >
             <FileText
-              className="h-3.5 w-3.5 shrink-0 text-indigo-600"
+              className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400"
               aria-hidden="true"
             />
-            <span className="max-w-[180px] truncate font-medium">
+            <span className="max-w-[140px] truncate font-medium sm:max-w-[200px]">
               {citation.documentName}
             </span>
             {citation.pageNumber !== null && (
-              <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
+              <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 dark:ring-indigo-800/70">
                 Page {citation.pageNumber}
               </span>
             )}
-            <span className="font-mono text-[10px] text-slate-400">
+            <span className="hidden font-mono text-[10px] text-slate-400 dark:text-slate-500 sm:inline">
               #{citation.chunkId.slice(0, 6)}
             </span>
           </div>

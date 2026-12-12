@@ -8,7 +8,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
   return tokens.map((token, idx) => {
     if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900">
+        <strong key={idx} className="font-semibold text-slate-900 dark:text-white">
           {token.slice(2, -2)}
         </strong>
       );
@@ -17,7 +17,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-indigo-700"
+          className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-indigo-700 dark:bg-slate-800 dark:text-indigo-300"
         >
           {token.slice(1, -1)}
         </code>
@@ -111,7 +111,7 @@ export function FormattedAnswer({ content }: FormattedAnswerProps) {
       blocks.push(
         <h3
           key={`h-${i}`}
-          className="mt-3 mb-1 text-sm font-semibold text-slate-900"
+          className="mt-3 mb-1 text-sm font-semibold text-slate-900 dark:text-white"
         >
           {renderInlineFormatting(headingText)}
         </h3>
@@ -148,12 +148,12 @@ export function FormattedAnswer({ content }: FormattedAnswerProps) {
 
   return (
     <div className="group relative">
-      <div className="text-sm text-slate-800">{blocks}</div>
+      <div className="text-sm text-slate-800 dark:text-slate-200">{blocks}</div>
       <div className="mt-2 flex justify-end">
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           aria-label="Copy answer"
           title="Copy answer"
         >
