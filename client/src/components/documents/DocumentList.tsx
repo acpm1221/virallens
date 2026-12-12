@@ -135,7 +135,8 @@ export function DocumentList({
             No documents uploaded yet
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Upload a PDF, Word doc, spreadsheet, or image above to get started.
+            Attach a PDF, Word doc, spreadsheet, or image inside Chat to get
+            started.
           </p>
         </div>
       ) : (

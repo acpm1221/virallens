@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AppShell } from "@/components/dashboard/AppShell";
 import { DocumentList } from "@/components/documents/DocumentList";
-import { DocumentUpload } from "@/components/documents/DocumentUpload";
 import { ApiError } from "@/lib/api-client";
 import { documentService } from "@/services/document.service";
 import { DocumentItem } from "@/types/document.types";
@@ -80,13 +79,11 @@ export default function DashboardPage() {
                 Document Workspace
               </h1>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                Upload files, track indexing status, and launch grounded AI
-                conversations.
+                Manage your uploaded files, track indexing status, and launch
+                grounded AI conversations. Upload new files directly from Chat.
               </p>
             </div>
           </div>
-
-          <DocumentUpload onUploadSuccess={fetchDocuments} />
 
           <DocumentList
             documents={documents}
