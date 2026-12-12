@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUp,
@@ -99,6 +98,11 @@ export function ChatWorkspace() {
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const readyDocuments = documents.filter((doc) => doc.status === "completed");
+  const hasReadyDocuments = readyDocuments.length > 0;
+  const needsDocumentForNewChat =
+    activeConversationId === null && selectedDocIds.length === 0;
+  const canChat =
+    !isLoadingMeta && hasReadyDocuments && !needsDocumentForNewChat;
   const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
 
   const stopGenerating = useCallback(
@@ -220,6 +224,9 @@ export function ChatWorkspace() {
     const handleNewChatEvent = () => {
       if (isSending) return;
       setActiveConversationId(null);
+      setSelectedDocIds([]);
+      setQuestion("");
+      setShowSourcesMenu(false);
       setMessages([]);
       setEditingMessageId(null);
       setEditingText("");
@@ -246,11 +253,27 @@ export function ChatWorkspace() {
           customEvent.detail.conversationId === activeConversationId)
       ) {
         setActiveConversationId(null);
+        setSelectedDocIds([]);
+        setQuestion("");
+        setShowSourcesMenu(false);
         setMessages([]);
         setEditingMessageId(null);
         setEditingText("");
         setError(null);
       }
+
+      documentService
+        .listDocuments()
+        .then((docs) => {
+          setDocuments(docs);
+          const readyIds = new Set(
+            docs.filter((d) => d.status === "completed").map((d) => d.id)
+          );
+          setSelectedDocIds((prev) => prev.filter((id) => readyIds.has(id)));
+        })
+        .catch(() => {
+          // Ignore silent refresh errors after deletion.
+        });
     };
 
     window.addEventListener("virallens:new-chat", handleNewChatEvent);
@@ -351,6 +374,12 @@ export function ChatWorkspace() {
   ) => {
     const trimmed = rawQuestion.trim();
     if (!trimmed || isUploading) return;
+    if (!canChat) {
+      if (!isLoadingMeta) {
+        setError("Please upload at least one document before starting a chat.");
+      }
+      return;
+    }
     if (isSending && !options?.baseMessages) return;
 
     if (isSending) {
@@ -471,7 +500,7 @@ export function ChatWorkspace() {
   };
 
   const handleStartEdit = (msg: ChatMessage) => {
-    if (isUploading) return;
+    if (isUploading || !canChat) return;
     if (isSending) {
       stopGenerating({ keepPendingUserMsgId: msg.id });
     }
@@ -570,7 +599,9 @@ export function ChatWorkspace() {
           </span>
           <span className="truncate text-xs text-slate-500 dark:text-slate-400">
             {selectedDocIds.length === 0
-              ? `${readyDocuments.length} ready doc${readyDocuments.length === 1 ? "" : "s"} in scope`
+              ? activeConversationId
+                ? `${readyDocuments.length} ready doc${readyDocuments.length === 1 ? "" : "s"} in scope`
+                : "Upload or select a document to start"
               : `Searching ${selectedDocIds.length} selected`}
           </span>
         </div>
@@ -598,18 +629,29 @@ export function ChatWorkspace() {
                 What would you like to discover from your documents?
               </p>
 
-              {readyDocuments.length === 0 && !isLoadingMeta && (
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-sm text-slate-600 shadow-2xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  <span>
-                    Drop files anywhere or tap <strong>Attach</strong> below to
-                    upload your first document.
-                  </span>
-                  <Link
-                    href="/dashboard"
-                    className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+              {(!hasReadyDocuments || needsDocumentForNewChat) && !isLoadingMeta && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-4 text-sm text-slate-700 shadow-2xs dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-slate-200">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-slate-900 dark:text-white">
+                      Upload a document to start chatting
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      Drop PDF, Word, Excel, text, or image files anywhere or
+                      attach up to {MAX_UPLOAD_FILES} files below
+                      {hasReadyDocuments
+                        ? " (or select an existing file from Sources)."
+                        : "."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isUploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50"
                   >
-                    Manage Documents →
-                  </Link>
+                    <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Upload Documents</span>
+                  </button>
                 </div>
               )}
 
@@ -618,9 +660,9 @@ export function ChatWorkspace() {
                   <button
                     key={item.title}
                     type="button"
-                    disabled={isSending || isUploading}
+                    disabled={!canChat || isSending || isUploading}
                     onClick={() => submitQuestion(item.prompt)}
-                    className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/30 hover:shadow-sm disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800/80"
+                    className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-2xs transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/30 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-slate-200/80 disabled:hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/40 dark:hover:bg-slate-800/80 dark:disabled:hover:border-slate-800 dark:disabled:hover:bg-slate-900"
                   >
                     <span className="text-sm font-semibold text-slate-800 group-hover:text-indigo-700 dark:text-slate-100 dark:group-hover:text-indigo-300">
                       {item.title}
@@ -725,9 +767,9 @@ export function ChatWorkspace() {
                         </button>
                         <button
                           type="button"
-                          disabled={isUploading}
+                          disabled={!canChat || isUploading}
                           onClick={() => handleStartEdit(msg)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           aria-label="Edit query"
                           title={
                             isSending
@@ -828,20 +870,22 @@ export function ChatWorkspace() {
                 </p>
               ) : (
                 <div className="max-h-52 space-y-1 overflow-y-auto">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDocIds([])}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs ${
-                      selectedDocIds.length === 0
-                        ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
-                        : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <span>All ready documents ({readyDocuments.length})</span>
-                    {selectedDocIds.length === 0 && (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
+                  {activeConversationId !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDocIds([])}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs ${
+                        selectedDocIds.length === 0
+                          ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
+                          : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <span>All ready documents ({readyDocuments.length})</span>
+                      {selectedDocIds.length === 0 && (
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
                   {readyDocuments.map((doc) => {
                     const active = selectedDocIds.includes(doc.id);
                     return (
@@ -944,9 +988,15 @@ export function ChatWorkspace() {
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               onKeyDown={handleTextareaKeyDown}
-              disabled={isSending}
-              placeholder="Ask ViralLens about your documents..."
-              className="max-h-40 min-h-[28px] w-full resize-none bg-transparent text-base text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60 sm:text-sm dark:text-slate-100 dark:placeholder:text-slate-500"
+              disabled={!canChat || isSending}
+              placeholder={
+                isLoadingMeta
+                  ? "Loading your documents..."
+                  : !hasReadyDocuments || needsDocumentForNewChat
+                    ? "Upload a document first to start chatting..."
+                    : "Ask ViralLens about your documents..."
+              }
+              className="max-h-40 min-h-[28px] w-full resize-none bg-transparent text-base text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm dark:text-slate-100 dark:placeholder:text-slate-500"
             />
 
             <div className="mt-2 flex items-center justify-between gap-2">
@@ -965,7 +1015,11 @@ export function ChatWorkspace() {
                   type="button"
                   disabled={isUploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-200/70 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors disabled:opacity-50 ${
+                    !isLoadingMeta && (!hasReadyDocuments || needsDocumentForNewChat)
+                      ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+                      : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                  }`}
                   title="Attach PDF, Word, Excel, text, or image files (max 5)"
                 >
                   <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1003,7 +1057,7 @@ export function ChatWorkspace() {
               ) : (
                 <button
                   type="submit"
-                  disabled={!question.trim() || isUploading}
+                  disabled={!canChat || !question.trim() || isUploading}
                   aria-label="Send question"
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/20 transition-all hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:bg-none disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-600"
                 >

@@ -54,10 +54,22 @@ export default function DashboardPage() {
         }
       });
 
+    const handleConversationDeleted = () => {
+      void fetchDocuments();
+    };
+    window.addEventListener(
+      "virallens:conversation-deleted",
+      handleConversationDeleted
+    );
+
     return () => {
       active = false;
+      window.removeEventListener(
+        "virallens:conversation-deleted",
+        handleConversationDeleted
+      );
     };
-  }, []);
+  }, [fetchDocuments]);
 
   const handleDeleteDocument = async (id: string) => {
     await documentService.deleteDocument(id);

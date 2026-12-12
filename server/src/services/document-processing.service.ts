@@ -16,7 +16,7 @@ import {
   saveDocumentChunks,
 } from "./chunk-storage.service";
 import { EmbeddingError, generateChunkEmbeddings } from "./embedding.service";
-import { extractTextFromImage, VisionExtractionError } from "./vision.service";
+import { analyzeImageContent, VisionExtractionError } from "./vision.service";
 
 export class DocumentProcessingError extends Error {
   public readonly statusCode: number;
@@ -36,8 +36,20 @@ export interface ProcessPagesInput {
   pages: ExtractedPage[];
   filePath?: string;
   mimeType?: string;
+  originalName?: string;
   incrementVersion?: boolean;
 }
+
+const buildAnalyzedImageOriginalName = (
+  suggestedTitle: string,
+  currentOriginalName?: string
+): string => {
+  const ext = currentOriginalName
+    ? path.extname(currentOriginalName).toLowerCase()
+    : "";
+  const safeBase = suggestedTitle.slice(0, Math.max(1, 255 - ext.length)).trim();
+  return `${safeBase}${ext}`.slice(0, 255);
+};
 
 export interface ProcessPagesResult {
   chunkCount: number;
@@ -73,18 +85,26 @@ export const processExtractedPages = async ({
   pages,
   filePath,
   mimeType,
+  originalName,
   incrementVersion = false,
 }: ProcessPagesInput): Promise<ProcessPagesResult> => {
   try {
     let resolvedPages = pages;
+    let analyzedImageName: string | null = null;
 
     if (
       resolvedPages.length === 0 &&
       filePath &&
       mimeType?.startsWith("image/")
     ) {
-      const visionText = await extractTextFromImage(filePath, mimeType);
-      resolvedPages = [{ pageNumber: 1, text: visionText }];
+      const analysis = await analyzeImageContent(filePath, mimeType);
+      resolvedPages = [{ pageNumber: 1, text: analysis.extractedText }];
+      if (analysis.suggestedTitle) {
+        analyzedImageName = buildAnalyzedImageOriginalName(
+          analysis.suggestedTitle,
+          originalName
+        );
+      }
     }
 
     if (resolvedPages.length === 0) {
@@ -116,6 +136,15 @@ export const processExtractedPages = async ({
       chunks: embeddedChunks,
       incrementVersion,
     });
+
+    if (analyzedImageName) {
+      await query(
+        `UPDATE documents
+         SET original_name = $1, updated_at = NOW()
+         WHERE id = $2 AND user_id = $3`,
+        [analyzedImageName, documentId, userId]
+      );
+    }
 
     return {
       chunkCount: insertedCount,
@@ -209,6 +238,7 @@ export const reprocessDocument = async (
     pages: extraction.pages,
     filePath,
     mimeType: doc.mime_type,
+    originalName: doc.original_name,
     incrementVersion: true,
   });
 

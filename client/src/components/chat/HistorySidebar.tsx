@@ -372,9 +372,9 @@ export function HistorySidebar({ isOpen, onClose }: HistorySidebarProps) {
         }
         description={
           deleteTarget?.type === "all"
-            ? "This will permanently delete all of your saved conversations and messages. Your uploaded documents will not be affected."
+            ? "This will permanently delete all of your saved conversations, messages, and their related uploaded documents."
             : deleteTarget?.type === "single"
-              ? `This will permanently delete "${deleteTarget.conversation.title}" and all of its messages.`
+              ? `This will permanently delete "${deleteTarget.conversation.title}", its messages, and its related uploaded document(s) unless used in another chat.`
               : ""
         }
         confirmLabel={
