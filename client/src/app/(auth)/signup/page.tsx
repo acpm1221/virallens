@@ -21,7 +21,7 @@ export default function SignupPage() {
               Create your account
             </h1>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-              Sign up with Google or verify via Password + OTP
+              Sign up with your Google account
             </p>
           </div>
 

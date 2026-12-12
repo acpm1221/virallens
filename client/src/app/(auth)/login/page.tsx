@@ -21,7 +21,7 @@ export default function LoginPage() {
               Welcome back
             </h1>
             <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-              Sign in with Google, Password, or Email OTP
+              Sign in with your Google account
             </p>
           </div>
 
