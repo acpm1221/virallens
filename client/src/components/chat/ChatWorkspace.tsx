@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { FormattedAnswer } from "@/components/chat/FormattedAnswer";
-import { CitationList } from "@/components/citations/CitationList";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiError } from "@/lib/api-client";
 import { chatService } from "@/services/chat.service";
@@ -489,7 +488,6 @@ export function ChatWorkspace() {
                     </div>
                     <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs sm:px-5 dark:border-slate-800 dark:bg-slate-900">
                       <FormattedAnswer content={msg.content} />
-                      <CitationList citations={msg.citations} />
                     </div>
                   </div>
                 );
@@ -749,8 +747,7 @@ export function ChatWorkspace() {
           </form>
 
           <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-slate-500">
-            Answers are grounded only in your uploaded files. Verify important
-            details using the source citations.
+            Answers are grounded only in your uploaded files.
           </p>
         </div>
       </div>

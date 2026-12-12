@@ -147,29 +147,27 @@ export function FormattedAnswer({ content }: FormattedAnswerProps) {
   }
 
   return (
-    <div className="group relative">
+    <div className="group relative flow-root">
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="float-right mb-1 ml-3 inline-flex items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:border-slate-700/80 dark:bg-slate-800/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        aria-label="Copy answer"
+        title="Copy answer"
+      >
+        {copied ? (
+          <>
+            <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
+          </>
+        ) : (
+          <>
+            <Copy className="h-3 w-3" aria-hidden="true" />
+            <span>Copy</span>
+          </>
+        )}
+      </button>
       <div className="text-sm text-slate-800 dark:text-slate-200">{blocks}</div>
-      <div className="mt-2 flex justify-end">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-          aria-label="Copy answer"
-          title="Copy answer"
-        >
-          {copied ? (
-            <>
-              <Check className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-              <span className="text-emerald-600">Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3 w-3" aria-hidden="true" />
-              <span>Copy</span>
-            </>
-          )}
-        </button>
-      </div>
     </div>
   );
 }

@@ -166,15 +166,24 @@ export const processChatTurn = async (
     conversationId = crypto.randomUUID();
   }
 
-  const standaloneQuestion =
+  const rewrittenQuestion =
     history.length > 0
       ? await rewriteQuestionForSearch(trimmedQuestion, history)
       : trimmedQuestion;
+
+  // Preserve original numeric/question identifiers even if the rewriter paraphrases them.
+  const hasDigits = /\d/.test(trimmedQuestion);
+  const standaloneQuestion =
+    hasDigits && rewrittenQuestion !== trimmedQuestion
+      ? `${trimmedQuestion} ${rewrittenQuestion}`
+      : rewrittenQuestion;
 
   const chunks = await searchRelevantChunks(userId, {
     question: standaloneQuestion,
     documentIds: input.documentIds,
     topK: input.topK,
+    expandNeighbors: true,
+    maxContextChunks: 12,
   });
 
   const { answer, citations } = await generateGroundedAnswer({

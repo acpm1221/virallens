@@ -83,12 +83,35 @@ const findSentenceBoundary = (
   return bestIndex;
 };
 
+const findSectionBoundary = (
+  text: string,
+  minBoundary: number,
+  maxEnd: number
+): number => {
+  const slice = text.slice(minBoundary, maxEnd);
+  const regex = /\n(?=(?:Q\d+[.):\s]|Question\s+\d+|#{1,3}\s+|\d+\.\s+[A-Z]))/g;
+  let lastMatch = -1;
+
+  for (const match of slice.matchAll(regex)) {
+    if (typeof match.index === "number") {
+      lastMatch = minBoundary + match.index;
+    }
+  }
+
+  return lastMatch;
+};
+
 const findSplitBoundary = (
   text: string,
   start: number,
   maxEnd: number
 ): number => {
-  const minBoundary = start + Math.floor((maxEnd - start) * 0.5);
+  const minBoundary = start + Math.floor((maxEnd - start) * 0.45);
+
+  const sectionIdx = findSectionBoundary(text, minBoundary, maxEnd);
+  if (sectionIdx >= minBoundary) {
+    return sectionIdx;
+  }
 
   const paragraphIdx = text.lastIndexOf("\n\n", maxEnd);
   if (paragraphIdx >= minBoundary) {
