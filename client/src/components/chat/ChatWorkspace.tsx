@@ -790,7 +790,7 @@ export function ChatWorkspace() {
                     <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 ring-1 ring-indigo-100 dark:from-indigo-950/70 dark:to-violet-950/70 dark:text-indigo-400 dark:ring-indigo-800/70">
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
                     </div>
-                    <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs sm:px-5 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="min-w-0 flex-1 rounded-2xl border border-slate-200/80 bg-white px-4 py-4 shadow-xs sm:px-6 sm:py-5 dark:border-slate-800 dark:bg-slate-900">
                       <FormattedAnswer content={msg.content} />
                     </div>
                   </div>
