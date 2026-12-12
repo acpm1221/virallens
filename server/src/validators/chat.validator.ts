@@ -21,6 +21,9 @@ export const chatRequestSchema = z.object({
     .min(1, "topK must be at least 1")
     .max(MAX_SEARCH_TOP_K, `topK cannot exceed ${MAX_SEARCH_TOP_K}`)
     .optional(),
+  editFromMessageId: z
+    .uuid("editFromMessageId must be a valid UUID")
+    .optional(),
 });
 
 export const conversationIdParamSchema = z.object({

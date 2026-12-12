@@ -9,6 +9,7 @@ export async function POST(request: Request) {
   return proxyAuthenticatedJson("/api/chat", {
     method: "POST",
     body,
+    signal: request.signal,
   });
 }
 

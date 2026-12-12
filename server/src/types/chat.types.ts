@@ -19,10 +19,13 @@ export interface ChatRequestInput {
   question: string;
   documentIds?: string[];
   topK?: number;
+  editFromMessageId?: string;
 }
 
 export interface ChatResponseData {
   conversationId: string;
+  userMessageId: string;
+  assistantMessageId: string;
   answer: string;
   citations: SourceCitation[];
 }

@@ -6,11 +6,14 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowUp,
   Check,
+  Copy,
   FileText,
   Layers,
   Loader2,
   Paperclip,
+  Pencil,
   Sparkles,
+  Square,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -27,6 +30,16 @@ import {
   MAX_UPLOAD_FILES,
   validateUploadFiles,
 } from "@/utils/formatters";
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface SubmitQuestionOptions {
+  baseMessages?: ChatMessage[];
+  rollbackMessages?: ChatMessage[];
+  editFromMessageId?: string;
+  preserveComposerText?: boolean;
+}
 
 const STARTER_PROMPTS = [
   {
@@ -71,17 +84,60 @@ export function ChatWorkspace() {
   const [showSourcesMenu, setShowSourcesMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const msgCounterRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const activeRequestIdRef = useRef(0);
+  const pendingUserMsgIdRef = useRef<string | null>(null);
+  const pendingQuestionTextRef = useRef<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const readyDocuments = documents.filter((doc) => doc.status === "completed");
   const firstName = user?.name?.trim().split(/\s+/)[0] || "there";
 
+  const stopGenerating = useCallback(
+    (options?: { keepPendingUserMsgId?: string; restoreToComposer?: boolean }) => {
+      activeRequestIdRef.current += 1;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+
+      const pendingId = pendingUserMsgIdRef.current;
+      const pendingText = pendingQuestionTextRef.current;
+      pendingUserMsgIdRef.current = null;
+      pendingQuestionTextRef.current = null;
+      setIsSending(false);
+
+      if (pendingId && options?.keepPendingUserMsgId !== pendingId) {
+        setMessages((prev) => prev.filter((item) => item.id !== pendingId));
+        if (options?.restoreToComposer && pendingText) {
+          setQuestion(pendingText);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const loadConversationById = useCallback(async (conversationId: string) => {
     setError(null);
+    setEditingMessageId(null);
+    setEditingText("");
     setIsLoadingHistory(true);
     try {
       const loadedMessages =
@@ -165,6 +221,8 @@ export function ChatWorkspace() {
       if (isSending) return;
       setActiveConversationId(null);
       setMessages([]);
+      setEditingMessageId(null);
+      setEditingText("");
       setError(null);
       setUploadNotice(null);
     };
@@ -189,6 +247,8 @@ export function ChatWorkspace() {
       ) {
         setActiveConversationId(null);
         setMessages([]);
+        setEditingMessageId(null);
+        setEditingText("");
         setError(null);
       }
     };
@@ -285,14 +345,26 @@ export function ChatWorkspace() {
     }
   };
 
-  const submitQuestion = async (rawQuestion: string) => {
+  const submitQuestion = async (
+    rawQuestion: string,
+    options?: SubmitQuestionOptions
+  ) => {
     const trimmed = rawQuestion.trim();
-    if (!trimmed || isSending || isUploading) return;
+    if (!trimmed || isUploading) return;
+    if (isSending && !options?.baseMessages) return;
+
+    if (isSending) {
+      stopGenerating();
+    }
 
     setError(null);
     setUploadNotice(null);
     setShowSourcesMenu(false);
     setIsSending(true);
+
+    const requestId = ++activeRequestIdRef.current;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     msgCounterRef.current += 1;
     const optimisticUserMsg: ChatMessage = {
@@ -303,42 +375,135 @@ export function ChatWorkspace() {
       createdAt: "",
     };
 
-    setMessages((prev) => [...prev, optimisticUserMsg]);
-    setQuestion("");
+    pendingUserMsgIdRef.current = optimisticUserMsg.id;
+    pendingQuestionTextRef.current = trimmed;
+
+    setMessages((prev) =>
+      options?.baseMessages
+        ? [...options.baseMessages, optimisticUserMsg]
+        : [...prev, optimisticUserMsg]
+    );
+    if (!options?.preserveComposerText) {
+      setQuestion("");
+    }
 
     try {
-      const res = await chatService.sendMessage({
-        conversationId: activeConversationId,
-        question: trimmed,
-        documentIds: selectedDocIds,
-      });
+      const res = await chatService.sendMessage(
+        {
+          conversationId: activeConversationId,
+          question: trimmed,
+          documentIds: selectedDocIds,
+          editFromMessageId: options?.editFromMessageId,
+        },
+        { signal: controller.signal }
+      );
+
+      if (activeRequestIdRef.current !== requestId) {
+        return;
+      }
 
       setActiveConversationId(res.conversationId);
 
       msgCounterRef.current += 1;
+      const resolvedUserId = res.userMessageId || optimisticUserMsg.id;
       const assistantMsg: ChatMessage = {
-        id: `assistant-${msgCounterRef.current}`,
+        id: res.assistantMessageId || `assistant-${msgCounterRef.current}`,
         role: "assistant",
         content: res.answer,
         citations: res.citations,
         createdAt: "",
       };
 
-      setMessages((prev) => [...prev, assistantMsg]);
+      setMessages((prev) => [
+        ...prev.map((item) =>
+          item.id === optimisticUserMsg.id
+            ? { ...item, id: resolvedUserId }
+            : item
+        ),
+        assistantMsg,
+      ]);
       window.dispatchEvent(new Event("virallens:history-updated"));
     } catch (err) {
-      setMessages((prev) =>
-        prev.filter((item) => item.id !== optimisticUserMsg.id)
-      );
-      setQuestion(trimmed);
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        controller.signal.aborted ||
+        activeRequestIdRef.current !== requestId
+      ) {
+        return;
+      }
+
+      if (options?.rollbackMessages) {
+        setMessages(options.rollbackMessages);
+      } else {
+        setMessages((prev) =>
+          prev.filter((item) => item.id !== optimisticUserMsg.id)
+        );
+        setQuestion(trimmed);
+      }
       setError(
         err instanceof ApiError
           ? err.message
           : "Unable to get an answer right now. Please try again."
       );
     } finally {
-      setIsSending(false);
+      if (activeRequestIdRef.current === requestId) {
+        abortControllerRef.current = null;
+        pendingUserMsgIdRef.current = null;
+        pendingQuestionTextRef.current = null;
+        setIsSending(false);
+      }
     }
+  };
+
+  const handleCopyQuery = async (msg: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedMessageId(msg.id);
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedMessageId((prev) => (prev === msg.id ? null : prev));
+      }, 1800);
+    } catch {
+      // Ignore clipboard failures in restricted contexts.
+    }
+  };
+
+  const handleStartEdit = (msg: ChatMessage) => {
+    if (isUploading) return;
+    if (isSending) {
+      stopGenerating({ keepPendingUserMsgId: msg.id });
+    }
+    setError(null);
+    setEditingMessageId(msg.id);
+    setEditingText(msg.content);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMessageId(null);
+    setEditingText("");
+  };
+
+  const handleSaveEdit = (msg: ChatMessage) => {
+    const trimmedEdited = editingText.trim();
+    if (!trimmedEdited || isUploading) return;
+
+    const previousMessages = messages;
+    const targetIdx = messages.findIndex((item) => item.id === msg.id);
+    const baseMessages = targetIdx >= 0 ? messages.slice(0, targetIdx) : [];
+    const editFromMessageId =
+      activeConversationId && UUID_REGEX.test(msg.id) ? msg.id : undefined;
+
+    setEditingMessageId(null);
+    setEditingText("");
+
+    void submitQuestion(trimmedEdited, {
+      baseMessages,
+      rollbackMessages: previousMessages,
+      editFromMessageId,
+      preserveComposerText: true,
+    });
   };
 
   const handleSend = (event?: React.FormEvent) => {
@@ -472,10 +637,107 @@ export function ChatWorkspace() {
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
                 if (isUser) {
+                  const isEditingThis = editingMessageId === msg.id;
+                  const isCopiedThis = copiedMessageId === msg.id;
+
+                  if (isEditingThis) {
+                    return (
+                      <div key={msg.id} className="flex justify-end">
+                        <div className="w-full max-w-[92%] rounded-2xl border border-indigo-300 bg-white p-3 shadow-sm sm:max-w-[78%] dark:border-indigo-500/60 dark:bg-slate-900">
+                          <label
+                            htmlFor={`edit-query-${msg.id}`}
+                            className="sr-only"
+                          >
+                            Edit your query
+                          </label>
+                          <textarea
+                            id={`edit-query-${msg.id}`}
+                            autoFocus
+                            rows={3}
+                            value={editingText}
+                            onChange={(e) => setEditingText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                handleSaveEdit(msg);
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                handleCancelEdit();
+                              }
+                            }}
+                            className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-indigo-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:focus:border-indigo-500 dark:focus:bg-slate-800"
+                            placeholder="Edit your question..."
+                          />
+                          <div className="mt-2 flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={handleCancelEdit}
+                              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!editingText.trim() || isUploading}
+                              onClick={() => handleSaveEdit(msg)}
+                              className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-xs transition-all hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Save &amp; Send
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
-                    <div key={msg.id} className="flex justify-end">
+                    <div
+                      key={msg.id}
+                      className="group flex flex-col items-end"
+                    >
                       <div className="max-w-[88%] rounded-2xl rounded-br-md bg-gradient-to-br from-indigo-600 to-violet-600 px-4 py-3 text-sm leading-relaxed text-white shadow-sm shadow-indigo-500/15 sm:max-w-[75%]">
                         <p className="whitespace-pre-wrap">{msg.content}</p>
+                      </div>
+                      <div className="mt-1 flex items-center gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyQuery(msg)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          aria-label="Copy query"
+                          title="Copy query"
+                        >
+                          {isCopiedThis ? (
+                            <>
+                              <Check
+                                className="h-3 w-3 text-emerald-600 dark:text-emerald-400"
+                                aria-hidden="true"
+                              />
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                Copied
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUploading}
+                          onClick={() => handleStartEdit(msg)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          aria-label="Edit query"
+                          title={
+                            isSending
+                              ? "Stop generating and edit query"
+                              : "Edit query"
+                          }
+                        >
+                          <Pencil className="h-3 w-3" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
                       </div>
                     </div>
                   );
@@ -728,21 +990,26 @@ export function ChatWorkspace() {
                 </button>
               </div>
 
-              <button
-                type="submit"
-                disabled={!question.trim() || isSending || isUploading}
-                aria-label="Send question"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/20 transition-all hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:bg-none disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-600"
-              >
-                {isSending ? (
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
+              {isSending ? (
+                <button
+                  type="button"
+                  onClick={() => stopGenerating({ restoreToComposer: true })}
+                  aria-label="Stop generating"
+                  title="Stop generating"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-white shadow-sm transition-all hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!question.trim() || isUploading}
+                  aria-label="Send question"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/20 transition-all hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:bg-none disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-600"
+                >
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
+                </button>
+              )}
             </div>
           </form>
 

@@ -28,12 +28,15 @@ export interface SendChatPayload {
   question: string;
   documentIds?: string[];
   topK?: number;
+  editFromMessageId?: string;
 }
 
 export interface SendChatResponse {
   success: boolean;
   data: {
     conversationId: string;
+    userMessageId?: string;
+    assistantMessageId?: string;
     answer: string;
     citations: SourceCitation[];
   };

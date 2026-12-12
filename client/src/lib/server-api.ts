@@ -98,6 +98,12 @@ export async function proxyAuthenticatedJson(
     }
     return response;
   } catch {
+    if (init.signal?.aborted) {
+      return NextResponse.json(
+        { success: false, message: "Request cancelled." },
+        { status: 499 }
+      );
+    }
     return NextResponse.json(
       { success: false, message: "Unable to reach the backend server." },
       { status: 502 }

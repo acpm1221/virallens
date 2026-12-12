@@ -39,23 +39,63 @@ export const getChatHistoryLimit = (): number => {
 const loadConversationHistory = async (
   userId: string,
   conversationId: string,
-  limit: number
+  limit: number,
+  beforeCreatedAt?: Date
 ): Promise<ChatHistoryMessage[]> => {
-  const result = await query<ChatHistoryMessage>(
-    `SELECT id, role, content, created_at
-     FROM chat_messages
-     WHERE conversation_id = $1 AND user_id = $2
-     ORDER BY created_at DESC,
-              CASE WHEN role = 'assistant' THEN 1 ELSE 0 END DESC
-     LIMIT $3`,
-    [conversationId, userId, limit]
-  );
+  const result = beforeCreatedAt
+    ? await query<ChatHistoryMessage>(
+        `SELECT id, role, content, created_at
+         FROM chat_messages
+         WHERE conversation_id = $1 AND user_id = $2 AND created_at < $3
+         ORDER BY created_at DESC,
+                  CASE WHEN role = 'assistant' THEN 1 ELSE 0 END DESC
+         LIMIT $4`,
+        [conversationId, userId, beforeCreatedAt, limit]
+      )
+    : await query<ChatHistoryMessage>(
+        `SELECT id, role, content, created_at
+         FROM chat_messages
+         WHERE conversation_id = $1 AND user_id = $2
+         ORDER BY created_at DESC,
+                  CASE WHEN role = 'assistant' THEN 1 ELSE 0 END DESC
+         LIMIT $3`,
+        [conversationId, userId, limit]
+      );
 
-  if (result.rows.length === 0) {
+  if (!beforeCreatedAt && result.rows.length === 0) {
     throw new ChatError("Conversation not found.", 404);
   }
 
   return result.rows.reverse();
+};
+
+const resolveEditTarget = async (
+  userId: string,
+  conversationId: string,
+  messageId: string
+): Promise<{ createdAt: Date; preservePinned: boolean }> => {
+  const targetResult = await query<{ created_at: Date }>(
+    `SELECT created_at
+     FROM chat_messages
+     WHERE id = $1 AND conversation_id = $2 AND user_id = $3 AND role = 'user'`,
+    [messageId, conversationId, userId]
+  );
+
+  if (targetResult.rows.length === 0) {
+    throw new ChatError("Message not found in this conversation.", 404);
+  }
+
+  const pinnedResult = await query<{ is_pinned: boolean }>(
+    `SELECT COALESCE(BOOL_OR(is_pinned), false) AS is_pinned
+     FROM chat_messages
+     WHERE conversation_id = $1 AND user_id = $2`,
+    [conversationId, userId]
+  );
+
+  return {
+    createdAt: targetResult.rows[0].created_at,
+    preservePinned: Boolean(pinnedResult.rows[0]?.is_pinned),
+  };
 };
 
 const resolveSingleScopedDocumentId = async (
@@ -83,31 +123,57 @@ const saveChatTurn = async (params: {
   question: string;
   answer: string;
   citations: SourceCitation[];
-}): Promise<void> => {
+  truncateFromCreatedAt?: Date;
+  isPinned?: boolean;
+}): Promise<{ userMessageId: string; assistantMessageId: string }> => {
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
-    await client.query(
-      `INSERT INTO chat_messages (user_id, document_id, conversation_id, role, content, citations, created_at)
-       VALUES ($1, $2, $3, 'user', $4, '[]'::jsonb, clock_timestamp())`,
-      [params.userId, params.documentId, params.conversationId, params.question]
+    if (params.truncateFromCreatedAt) {
+      await client.query(
+        `DELETE FROM chat_messages
+         WHERE conversation_id = $1 AND user_id = $2 AND created_at >= $3`,
+        [params.conversationId, params.userId, params.truncateFromCreatedAt]
+      );
+    }
+
+    const pinned = Boolean(params.isPinned);
+
+    const userInsert = await client.query<{ id: string }>(
+      `INSERT INTO chat_messages (user_id, document_id, conversation_id, role, content, citations, is_pinned, created_at)
+       VALUES ($1, $2, $3, 'user', $4, '[]'::jsonb, $5, clock_timestamp())
+       RETURNING id`,
+      [
+        params.userId,
+        params.documentId,
+        params.conversationId,
+        params.question,
+        pinned,
+      ]
     );
 
-    await client.query(
-      `INSERT INTO chat_messages (user_id, document_id, conversation_id, role, content, citations, created_at)
-       VALUES ($1, $2, $3, 'assistant', $4, $5::jsonb, clock_timestamp())`,
+    const assistantInsert = await client.query<{ id: string }>(
+      `INSERT INTO chat_messages (user_id, document_id, conversation_id, role, content, citations, is_pinned, created_at)
+       VALUES ($1, $2, $3, 'assistant', $4, $5::jsonb, $6, clock_timestamp())
+       RETURNING id`,
       [
         params.userId,
         params.documentId,
         params.conversationId,
         params.answer,
         JSON.stringify(params.citations),
+        pinned,
       ]
     );
 
     await client.query("COMMIT");
+
+    return {
+      userMessageId: userInsert.rows[0].id,
+      assistantMessageId: assistantInsert.rows[0].id,
+    };
   } catch (error) {
     await client.query("ROLLBACK").catch((rollbackErr) => {
       console.error(
@@ -126,6 +192,12 @@ const saveChatTurn = async (params: {
   }
 };
 
+const assertNotAborted = (abortSignal?: AbortSignal): void => {
+  if (abortSignal?.aborted) {
+    throw new ChatError("Request cancelled.", 499);
+  }
+};
+
 /**
  * Executes the full multi-turn RAG chat pipeline:
  * 1. Validates/loads conversation history owned by the user (or creates a new conversationId).
@@ -136,22 +208,50 @@ const saveChatTurn = async (params: {
  */
 export const processChatTurn = async (
   userId: string,
-  input: ChatRequestInput
+  input: ChatRequestInput,
+  abortSignal?: AbortSignal
 ): Promise<ChatResponseData> => {
+  assertNotAborted(abortSignal);
+
   const trimmedQuestion = input.question.trim();
   const historyLimit = getChatHistoryLimit();
 
   let conversationId: string;
   let history: ChatHistoryMessage[] = [];
+  let truncateFromCreatedAt: Date | undefined;
+  let preservePinned = false;
+
+  if (input.editFromMessageId && !input.conversationId) {
+    throw new ChatError(
+      "conversationId is required when editing a message.",
+      400
+    );
+  }
 
   if (input.conversationId) {
     conversationId = input.conversationId;
     try {
-      history = await loadConversationHistory(
-        userId,
-        conversationId,
-        historyLimit
-      );
+      if (input.editFromMessageId) {
+        const target = await resolveEditTarget(
+          userId,
+          conversationId,
+          input.editFromMessageId
+        );
+        truncateFromCreatedAt = target.createdAt;
+        preservePinned = target.preservePinned;
+        history = await loadConversationHistory(
+          userId,
+          conversationId,
+          historyLimit,
+          target.createdAt
+        );
+      } else {
+        history = await loadConversationHistory(
+          userId,
+          conversationId,
+          historyLimit
+        );
+      }
     } catch (error) {
       if (error instanceof ChatError) {
         throw error;
@@ -166,10 +266,14 @@ export const processChatTurn = async (
     conversationId = crypto.randomUUID();
   }
 
+  assertNotAborted(abortSignal);
+
   const rewrittenQuestion =
     history.length > 0
-      ? await rewriteQuestionForSearch(trimmedQuestion, history)
+      ? await rewriteQuestionForSearch(trimmedQuestion, history, abortSignal)
       : trimmedQuestion;
+
+  assertNotAborted(abortSignal);
 
   // Preserve original numeric/question identifiers even if the rewriter paraphrases them.
   const hasDigits = /\d/.test(trimmedQuestion);
@@ -186,12 +290,17 @@ export const processChatTurn = async (
     maxContextChunks: 12,
   });
 
+  assertNotAborted(abortSignal);
+
   const { answer, citations } = await generateGroundedAnswer({
     question: trimmedQuestion,
     standaloneQuestion,
     chunks,
     history,
+    abortSignal,
   });
+
+  assertNotAborted(abortSignal);
 
   let scopedDocumentId: string | null = null;
   try {
@@ -207,17 +316,23 @@ export const processChatTurn = async (
     throw new ChatError("Failed to save conversation history.", 500);
   }
 
-  await saveChatTurn({
+  assertNotAborted(abortSignal);
+
+  const { userMessageId, assistantMessageId } = await saveChatTurn({
     userId,
     documentId: scopedDocumentId,
     conversationId,
     question: trimmedQuestion,
     answer,
     citations,
+    truncateFromCreatedAt,
+    isPinned: preservePinned,
   });
 
   return {
     conversationId,
+    userMessageId,
+    assistantMessageId,
     answer,
     citations,
   };

@@ -47,14 +47,34 @@ export const chatHandler = async (
     return;
   }
 
+  const abortController = new AbortController();
+  const handleClose = () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  };
+  res.on("close", handleClose);
+
   try {
-    const data = await processChatTurn(req.user.id, parsed.data);
+    const data = await processChatTurn(
+      req.user.id,
+      parsed.data,
+      abortController.signal
+    );
+
+    if (abortController.signal.aborted || res.writableEnded) {
+      return;
+    }
 
     res.status(200).json({
       success: true,
       data,
     });
   } catch (error) {
+    if (abortController.signal.aborted || res.writableEnded) {
+      return;
+    }
+
     if (
       error instanceof ChatError ||
       error instanceof ChatGenerationError ||
@@ -76,6 +96,8 @@ export const chatHandler = async (
       success: false,
       message: "Internal server error",
     });
+  } finally {
+    res.off("close", handleClose);
   }
 };
 

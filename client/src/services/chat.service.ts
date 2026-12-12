@@ -25,11 +25,13 @@ export const chatService = {
   },
 
   async sendMessage(
-    payload: SendChatPayload
+    payload: SendChatPayload,
+    options?: { signal?: AbortSignal }
   ): Promise<SendChatResponse["data"]> {
     const res = await apiRequest<SendChatResponse>("/api/chat", {
       method: "POST",
       body: JSON.stringify(payload),
+      signal: options?.signal,
     });
     return res.data;
   },
